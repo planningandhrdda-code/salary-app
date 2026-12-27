@@ -3,7 +3,7 @@ import type { Draft, Line } from './logic.ts'
 export type Complaint = { no: number; at: string; id?: string; period: string; kind: string; text: string; status: string; reply: string; replyAt: string | null }
 export type Rating = { id?: string; period: string; stars: number; recs: string; feedback: string }
 export type Receipt = { id?: string; period: string; date: string; comment: string }
-export type MustChange = { mustChange: true; username: string; name: string }
+export type MustChange = { mustChange: true; username: string; name: string; key: string }
 export type Mine = {
   role: 'assistant'; mustChange?: undefined; id: string; name: string; username: string; key: string; current: string; ready: boolean; top: string[]
   lines: Line[]; receipts: Receipt[]; ratings: Rating[]; messages: { period: string; text: string }[]; complaints: Complaint[]
@@ -21,11 +21,16 @@ export type Act = (action: string, data?: Record<string, unknown>) => Promise<Vi
 
 const KEY = 'daif-salary-session'
 let token = ''
-try { token = sessionStorage.getItem(KEY) ?? '' } catch { /* private mode */ }
+// A tab keeps its own sign-in, so opening an assistant's link in another tab does not change it. A new tab starts from the one kept on the device.
+try { token = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? '' } catch { /* private mode */ }
 export const hasSession = () => token !== ''
-export function setToken(t: string) {
+export function setToken(t: string, keep = false) {
+  const old = token
   token = t
-  try { if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY) } catch { /* private mode */ }
+  try {
+    if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY)
+    if (t && keep) localStorage.setItem(KEY, t); else if (localStorage.getItem(KEY) === old) localStorage.removeItem(KEY)
+  } catch { /* private mode */ }
 }
 
 export class ApiError extends Error {}

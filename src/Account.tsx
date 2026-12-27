@@ -16,7 +16,7 @@ export function MyAccount({ name, role, username, link, setView }: { name: strin
       <Row icon={UserRound} hue="azure" label="Name">{name}</Row>
       <Row icon={AtSign} hue="aqua" label="Username" action={change('username')}>{username}</Row>
       <Row icon={LockKeyhole} hue="blush" label="Password" action={change('password')} hint={`Only you know it, so it can't be shown.${role === 'Admin' ? '' : ' If you forget it, ask Dr Khaled for a new one.'}`}><span aria-label="Hidden">••••••••</span></Row>
-      <Row icon={Link2} hue="mint" label="Personal link" action={<CopyButton text={url} label="Copy link" />} hint="It opens your sign-in page with your username ready."><a href={url} target="_blank" rel="noreferrer">{url.replace('https://', '')}</a></Row>
+      <Row icon={Link2} hue="mint" label="Personal link" action={<CopyButton text={url} label="Copy link" />} hint="It opens your page straight away. On a new device it asks for your password once."><a href={url} target="_blank" rel="noreferrer">{url.replace('https://', '')}</a></Row>
     </ul>
     {part && <Dialog title={part === 'username' ? 'Change username' : 'Change password'} onClose={() => setPart(null)}>
       <AccountForm part={part} username={username} button="Save" onSaved={(v) => { setView(v); setPart(null); setSaved(part === 'username' ? 'Your new username is saved.' : 'Your new password is saved.') }} /></Dialog>}

@@ -1,4 +1,4 @@
-import { StrictMode, useCallback, useEffect, useState } from 'react'
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/alexandria'
 import './style.css'
@@ -13,12 +13,14 @@ const keyFromUrl = () => location.hash.match(/^#\/me\/([0-9a-f]{32})$/)?.[1] ?? 
 function App() {
   const [view, setView] = useState<View | null>(null)
   const [linkKey, setLinkKey] = useState(keyFromUrl())
-  const [loading, setLoading] = useState(hasSession() && !linkKey)
+  const [loading, setLoading] = useState(hasSession())
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState('')
+  const turns = useRef(0)
 
   const leave = useCallback((why = '') => { setToken(''); setPassword(''); setView(null); setNotice(why) }, [])
   const act: Act = useCallback(async (action, data) => {
+    if (action === 'open') dispatchEvent(new Event('ask-version')) // Refresh also asks for a newer app
     try { const v = await call<View>(action, data); setView(v); return v } catch (e) {
       if ((e as Error).message === 'SESSION_EXPIRED') leave('You were signed out. Sign in again.')
       throw e
@@ -26,12 +28,23 @@ function App() {
   }, [leave])
 
   useEffect(() => {
-    // A personal link always opens its own sign-in, even when someone else is signed in on this tab.
-    if (hasSession() && !keyFromUrl()) act('open').catch(() => {}).finally(() => setLoading(false))
-    const f = () => { const k = keyFromUrl(); setLinkKey(k); if (k) leave() }
+    // A personal link opens its owner's page straight away if they are signed in here, and its own sign-in if someone else is.
+    const start = async () => {
+      const k = keyFromUrl(), turn = ++turns.current
+      if (!hasSession()) { setLinkKey(k); setView(null); setLoading(false); return }
+      setLoading(true)
+      const v = await call<View>('open').catch((e: Error) => { if (e.message === 'SESSION_EXPIRED') leave('You were signed out. Sign in again.'); else if (turn === turns.current) setNotice(e.message); return null })
+      if (turn !== turns.current) return
+      const own = v && (!k || v.key === k)
+      if (own && k) history.replaceState(null, '', location.pathname)
+      setLinkKey(own ? null : k); setView(own ? v : null); setLoading(false)
+    }
+    start()
+    let last = keyFromUrl()
+    const f = () => { const k = keyFromUrl(); if (k !== last && (k || hasSession())) start(); last = k }
     addEventListener('hashchange', f)
-    return () => removeEventListener('hashchange', f)
-  }, [act, leave])
+    return () => { turns.current++; removeEventListener('hashchange', f) }
+  }, [leave])
 
   // Once signed in, the link leaves the address bar, so Refresh opens the app again.
   const enter = (v: View) => { if (keyFromUrl()) { history.replaceState(null, '', location.pathname); setLinkKey(null) } setNotice(''); setView(v) }

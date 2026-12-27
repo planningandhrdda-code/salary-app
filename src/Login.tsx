@@ -20,6 +20,7 @@ export function Login({ linkKey, notice, onDone }: { linkKey: string | null; not
   const [who, setWho] = useState<{ username: string; name: string; first: boolean } | null>(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [keep, setKeep] = useState(true)
   const [linkError, setLinkError] = useState('')
   const { busy, error, run } = useBusy()
   useEffect(() => {
@@ -29,9 +30,9 @@ export function Login({ linkKey, notice, onDone }: { linkKey: string | null; not
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     run(async () => {
-      const r = await call<{ ok: boolean; msg?: string; token?: string }>('login', { username, password })
+      const r = await call<{ ok: boolean; msg?: string; token?: string }>('login', { username, password, keep })
       if (!r.ok) throw new Error(r.msg)
-      setToken(r.token!)
+      setToken(r.token!, keep)
       onDone(await call<View>('open'), password)
     })
   }
@@ -44,6 +45,7 @@ export function Login({ linkKey, notice, onDone }: { linkKey: string | null; not
       <form onSubmit={submit}>
         <Field label="Username">{(id) => <input id={id} value={username} autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={(e) => setUsername(e.target.value)} />}</Field>
         <Field label="Password">{(id) => <Password id={id} value={password} onChange={setPassword} autoComplete="current-password" />}</Field>
+        <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep me signed in on this device</label>
         <Err text={error} />
         <button className="btn dark" disabled={busy || !username || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>

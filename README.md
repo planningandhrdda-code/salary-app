@@ -27,7 +27,7 @@ Everything is in "New period". What you prepare there is saved as you type, and 
 
 "Salaries" exports a period: Excel holds each name and final salary, and the PDF holds every line behind them.
 
-"My account" shows each person their username and personal link, and changes the username or password. When a new version is published, open pages show "Refresh now" (`src/Update.tsx`).
+"My account" shows each person their username and personal link, and changes the username or password. A sign-in is kept for 60 days on that device unless "Keep me signed in" is unticked (then 6 hours), so the personal link opens the page straight away. When a new version is published, a page being opened loads it by itself and pages already open show "Refresh now" (`src/Update.tsx`).
 
 A period that already has salaries is refused. The period after `NOV-DEC 2026` is written `DEC 2026-JAN 2027`, with both years.
 
