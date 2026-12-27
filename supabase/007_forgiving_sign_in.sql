@@ -1,4 +1,3 @@
--- Tested on the local copy. Not yet applied to production (27 December 2026).
 -- A space or an invisible character that comes along when a login is copied from a message is not a wrong password.
 -- What was typed is always tried first, so a password someone chose with spaces in it still works.
 create function salary.tidy(t text) returns text language sql immutable set search_path = '' as
