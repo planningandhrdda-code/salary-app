@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { amountOf, kindOf, money, net, nextPeriod, num, pack, periodIn, periodProblem, short, signed, sortPeriods } from '../src/logic.ts'
+import { amountOf, fixedTotal, kindOf, money, net, nextPeriod, num, pack, periodIn, periodProblem, short, signed, sortPeriods } from '../src/logic.ts'
 
 const line = (dept: string, amount: number) => ({ dept, amount, period: 'P', note: '', chats: null, rate: null })
 
@@ -41,4 +41,8 @@ test('amounts as they are typed', () => {
   assert.deepEqual(['1,500', '1,500.00 EGP', '−20', 12.345, 'x', '', null].map(num), [1500, 1500, -20, 12.35, null, null, null])
   const row = { id: 'A01', dept: 'Deduction', note: '', chats: '', rate: '' }
   assert.deepEqual([amountOf({ ...row, amount: '500' }), amountOf({ ...row, amount: '-500' }), amountOf({ ...row, dept: 'Heads', amount: '0' })], [-500, -500, null])
+})
+
+test('fixed pay adds up amounts and ranges, and skips words', () => {
+  assert.deepEqual(fixedTotal([{ amount: '12,000' }, { amount: '8,000 to 10,000' }, { amount: 'By HR' }, { amount: '250 / 400 / 600' }, { amount: '1000 EGP' }]), [21000, 23000])
 })

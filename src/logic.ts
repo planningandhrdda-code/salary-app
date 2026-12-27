@@ -31,6 +31,15 @@ export function periodProblem(p: string): string {
 }
 
 export const sum = (ls: { amount: number }[]) => Math.round(ls.reduce((s, l) => s + Number(l.amount), 0) * 100) / 100
+/** Adds up amounts like "12,000" and "8,000 to 10,000" as [lowest, highest]. Words such as "By HR" add nothing. */
+export function fixedTotal(items: { amount: string }[]): [number, number] {
+  let lo = 0, hi = 0
+  for (const { amount } of items) {
+    const m = amount.replace(/,/g, '').match(/^\s*(\d+(?:\.\d+)?)\s*(?:(?:to|-|–)\s*(\d+(?:\.\d+)?))?\s*(?:EGP)?\s*$/i)
+    if (m) { lo += Number(m[1]); hi += Number(m[2] ?? m[1]) }
+  }
+  return [lo, hi]
+}
 export const inNet = (ls: Line[]) => ls.filter((l) => kindOf(l) !== 'carry')
 export const net = (ls: Line[]) => sum(inNet(ls))
 export const money = (n: number) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }).replace('-', '−')

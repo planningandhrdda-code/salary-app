@@ -10,11 +10,13 @@ export type Mine = {
 }
 export type Person = { id: string; name: string; active: boolean; deleted: boolean; username: string | null; mustChange: boolean | null; hasPassword: boolean | null; key: string | null; lastLogin: string | null }
 export type Note = { no: number; at: string; period: string; id: string; note: string; fixPeriod: string; status: string }
+export type RuleGroup = 'fixed' | 'task' | 'monthly' | 'hr' | 'stopped'
+export type Rule = { no: number; title: string; grp: RuleGroup; items: { name: string; amount: string; note: string }[]; notes: string; at: string }
 export type NewAccount = { id: string; name: string; username: string; password: string; key: string }
 export type Admin = {
   role: 'admin'; mustChange?: undefined; username: string; key: string; current: string; ready: boolean; top: string[]; roster: Person[]
   lines: (Line & { no: number; id: string; name: string })[]; receipts: Receipt[]; ratings: Rating[]
-  messages: { id: string; period: string; text: string; at: string }[]; complaints: Complaint[]; notes: Note[]; draft: Draft | null; sheetNames: Record<string, string>; newAccount?: NewAccount
+  messages: { id: string; period: string; text: string; at: string }[]; complaints: Complaint[]; notes: Note[]; rules: Rule[]; draft: Draft | null; sheetNames: Record<string, string>; newAccount?: NewAccount
 }
 export type View = Mine | Admin | MustChange
 export type Act = (action: string, data?: Record<string, unknown>) => Promise<View>

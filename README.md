@@ -25,7 +25,9 @@ Everything is in "New period". What you prepare there is saved as you type, and 
 2. Read "Check and create", then create the period. It becomes the current period and stays hidden.
 3. Overview: compare the total and read "Worth checking", then press "Show it".
 
-"Salaries" exports a period: Excel holds each name and final salary, and the PDF holds every line behind them.
+"Salaries" exports a period: Excel holds each name and final salary, and the PDF is a report with every line behind them, drawn in `src/report.ts` (it is not a print of the page). `src/fonts` holds Alexandria (SIL Open Font License) as fixed weights for that report.
+
+"Payroll" holds the pay rules of each department. Only the admin gets them, and every older version stays in `salary.rules_old`.
 
 "My account" shows each person their username and personal link, and changes the username or password. A sign-in is kept for 60 days on that device unless "Keep me signed in" is unticked (then 6 hours), so the personal link opens the page straight away. When a new version is published, a page being opened loads it by itself and pages already open show "Refresh now" (`src/Update.tsx`).
 

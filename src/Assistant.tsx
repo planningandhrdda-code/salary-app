@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { ChartNoAxesColumn, CircleCheckBig, CircleUserRound, Download, MessageCircleWarning, Microscope, Star } from 'lucide-react'
+import { ChartNoAxesColumn, CircleCheckBig, CircleUserRound, MessageCircleWarning, Microscope, Star } from 'lucide-react'
 import type { Act, Mine, View } from './api.ts'
 import { BlurredLens, Lens, STAINS } from './Lens.tsx'
 import { chatText, day, inNet, kindOf, money, net, PROBLEMS, signed, sortPeriods, sum, today, type Line } from './logic.ts'
 import { MyAccount } from './Account.tsx'
 import { Columns } from './Columns.tsx'
+import { SlipButton } from './export.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
 import { Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
 
@@ -45,13 +46,12 @@ function Salary({ data, period, periods, act }: { data: Mine; period: string; pe
     <div className="bento">
       <section className="tile azure hero mine">
         <div>
-          <p className="print-only"><b>{data.name}</b>, {period}</p>
           {waiting ? <><h2 className="mid">Not in focus yet</h2><p>Your salary is still being prepared. It appears here as soon as it is ready.</p></>
             : !mine.length ? <><h2 className="mid">No salary here</h2><p>There is nothing for you in {period}. If that looks wrong, send a report.</p></>
             : <><p className="big">{money(total)}<small>EGP</small></p>
               {before !== null && <p className="chip">{total === before ? `Same as ${older}` : `${signed(total - before)} from ${older}`}</p>}
               {receipt && <p className="stamp">Received {day(receipt.date)}</p>}
-              <button className="btn dark no-print" onClick={() => print()}><Download /> Save as PDF</button></>}
+              <SlipButton data={data} period={period} /></>}
         </div>
         <div className="lens-box">{main.length ? <Lens cells={cells} picked={picked} onPick={setPicked} label="Your salary, one cell for each part" /> : <BlurredLens />}
           {main.length > 1 && <p className="no-print" aria-live="polite">{show ? <><b>{show.dept}</b>, {money(show.amount)} EGP</> : 'Tap a cell to look closer'}</p>}</div>
@@ -65,7 +65,6 @@ function Salary({ data, period, periods, act }: { data: Mine; period: string; pe
         {carry.length > 0 && <section className="tile sky"><h2>Coming in your next salary</h2><ul className="plain">{carry.map((l, i) => <li key={i}><span>{l.dept}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b></li>)}</ul>{carry.length > 1 && <p className="total"><span>Total</span><b>{money(sum(carry))} EGP</b></p>}</section>}
         {data.top.length > 0 && <section className="tile ice no-print"><h2>Top achievers</h2><ol className="tops">{data.top.map((t) => <li key={t}><Face name={t} />{t}</li>)}</ol></section>}
       </div>}
-      <p className="print-only quiet">Daif Academy salary statement, printed {day(today())}</p>
     </div>
   )
 }

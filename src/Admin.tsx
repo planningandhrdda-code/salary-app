@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { CalendarPlus, ChartPie, Check, CircleUserRound, HandCoins, KeyRound, MessageCircleWarning, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Settings as Gear, Star, Trash2, Users } from 'lucide-react'
+import { CalendarPlus, ChartPie, Check, CircleUserRound, HandCoins, KeyRound, MessageCircleWarning, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Settings as Gear, Star, Trash2, Users, Wallet } from 'lucide-react'
 import { personalLink, type Act, type Admin, type NewAccount, type Person, type View } from './api.ts'
 import { Columns } from './Columns.tsx'
 import { Lens, STAINS } from './Lens.tsx'
 import { Exports } from './export.tsx'
 import { MyAccount } from './Account.tsx'
 import { byDept, chatText, day, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum } from './logic.ts'
+import { Payroll } from './Payroll.tsx'
 import { NewPeriod, useDraft } from './NewPeriod.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
 import { CopyButton, Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
@@ -14,6 +15,7 @@ const SECTIONS: Section[] = [
   { id: 'overview', label: 'Overview', icon: ChartPie, hue: 'azure' }, { id: 'new-period', label: 'New period', icon: CalendarPlus, hue: 'rainbow' },
   { id: 'received', label: 'Received', icon: HandCoins, hue: 'aqua' },
   { id: 'people', label: 'People', icon: Users, hue: 'sky' }, { id: 'salaries', label: 'Salaries', icon: ReceiptText, hue: 'ice' },
+  { id: 'payroll', label: 'Payroll', icon: Wallet, hue: 'aqua' },
   { id: 'reports', label: 'Reports', icon: MessageCircleWarning, hue: 'blush' }, { id: 'ratings', label: 'Ratings', icon: Star, hue: 'mist' },
   { id: 'notes', label: 'Notes', icon: NotebookPen, hue: 'mint' }, { id: 'logins', label: 'Links and logins', icon: KeyRound, hue: 'rose' },
   { id: 'settings', label: 'Settings', icon: Gear, hue: 'grey' },
@@ -46,6 +48,7 @@ export function AdminPage({ data, act, setView, signOut }: { data: Admin; act: A
       {at === 'received' && <Received {...p} />}
       {at === 'people' && <People {...p} />}
       {at === 'salaries' && <Salaries key={period} {...p} go={go} />}
+      {at === 'payroll' && <Payroll data={data} act={act} />}
       {at === 'reports' && <Reports {...p} />}
       {at === 'ratings' && <Ratings {...p} />}
       {at === 'notes' && <Notes {...p} />}
@@ -195,7 +198,7 @@ function PersonDialog({ id, data, period, act, nameOf, onClose }: P & { id: stri
 }
 
 type Edit = { no?: number; id: string; dept: string; amount: string; note: string; chats: string; rate: string }
-function Salaries({ data, period, act, go }: P & { go: (id: string) => void }) {
+function Salaries({ data, period, act, go, prev }: P & { go: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<Edit | null>(null)
   const { busy, error, run } = useBusy()
@@ -206,7 +209,7 @@ function Salaries({ data, period, act, go }: P & { go: (id: string) => void }) {
     <div className="tile ice meter"><p className="count">{money(net(cur))}<small>EGP in {cur.length} lines</small></p>
       <div className="acts"><button className="btn dark" onClick={() => go('new-period')}><Plus /> New period</button><button className="btn" onClick={() => setEdit(blank)}><Plus /> Add one line</button></div></div>
     {period === data.current && data.ready && <p className="info">Assistants can see this period now, so every change here shows to them at once.</p>}
-    <div className="tools-row"><input className="search" type="search" aria-label="Search lines" placeholder="Search a name or department" value={q} onChange={(e) => setQ(e.target.value)} /><Exports data={data} period={period} /></div>
+    <div className="tools-row"><input className="search" type="search" aria-label="Search lines" placeholder="Search a name or department" value={q} onChange={(e) => setQ(e.target.value)} /><Exports data={data} period={period} prev={prev} /></div>
     <Err text={error} />
     <ul className="slips">{people.map((x) => <li key={x.id}><header><Face name={x.name} /><h3>{x.name}</h3><b>{money(net(x.lines))}</b></header>
       <ul>{x.lines.map((l) => <li key={l.no}><span>{l.dept || 'No department'}{chatText(l) && <small>{chatText(l)}</small>}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b>
