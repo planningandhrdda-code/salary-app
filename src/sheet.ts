@@ -6,7 +6,7 @@ import { num } from './logic.ts'
 // 2. Blocks: a department title, then a name and an amount on each row, then TOTAL. Blocks can sit side by side.
 
 export type Cell = string | number | null
-export type Grid = { name: string; rows: Cell[][] }
+export type Grid = { name: string; rows: Cell[][]; notes?: string[]; pdf?: boolean }
 export type FoundRow = { name: string; amount: number; note: string; chats: number | null; rate: number | null; period: string }
 export type Block = { sheet: string; title: string; total: number | null; rows: FoundRow[]; notes: string[] }
 
@@ -16,7 +16,8 @@ export async function readFile(f: File): Promise<Grid[]> {
   const b = new Uint8Array(await f.arrayBuffer())
   if (b[0] === 0x50 && b[1] === 0x4b) return readXlsx(b)
   if (b[0] === 0xd0 && b[1] === 0xcf) throw new Error('This is an old or locked Excel file. Save it as .xlsx with no password, then try again.')
-  if (!/\.(csv|tsv|txt)$/i.test(f.name)) throw new Error('Choose an Excel file (.xlsx) or a CSV file. From Google Sheets: File, Download, Microsoft Excel.')
+  if (b[0] === 0x25 && b[1] === 0x50) return (await import('./pdf.ts')).readPdf(b, f.name.replace(/\.\w+$/, ''))
+  if (!/\.(csv|tsv|txt)$/i.test(f.name)) throw new Error('Choose an Excel file (.xlsx), a PDF or a CSV file. From Google Sheets: File, Download, Microsoft Excel.')
   return [{ name: f.name.replace(/\.\w+$/, ''), rows: readText(new TextDecoder().decode(b)) }]
 }
 
@@ -108,7 +109,7 @@ export function matchDept(title: string, known: string[]): string {
 
 /* layouts */
 
-const HEAD = {
+export const HEAD = {
   name: /^(assistant|employee|person|full)?\s*name$|^(assistant|employee|person)$/i, period: /^period/i, dept: /^(department|dept|task|category|item|type)/i,
   note: /^(note|comment|reason|details)/i, chats: /^(resolved |number of |no\.? of )?chats/i, rate: /rate|per chat/i, total: /^(grand |sub ?)?total\b|^net\b|^sum\b/i,
 }
@@ -179,7 +180,13 @@ function blocks(g: Grid, isPerson: (s: string) => boolean): Block[] {
     else if (all.some((n) => n.length > 1)) b.notes.push('There is more than one number beside the names. The first one was used.')
     out.push(b)
   }))
-  return out
+  // Rows at the top of a PDF page can lose their title. They are kept, so that no amount goes missing.
+  const lost: Block = { sheet: g.name, title: 'No department title', total: null, rows: [], notes: ['No department title was found above these names. Choose the right department, or untick the row.'] }
+  if (g.pdf) g.rows.forEach((row, r) => row.forEach((v, c) => {
+    const who = words(v), n = who && !used.has(`${r},${c}`) && isPerson(who) ? numbers(r, c) : []
+    if (n.length) lost.rows.push({ name: who, amount: n.length === 3 && Math.abs(n[0] * n[1] - n[2]) < 1 ? n[2] : n[0], note: '', chats: null, rate: null, period: '' })
+  }))
+  return lost.rows.length ? [...out, lost] : out
 }
 
 export function findBlocks(grids: Grid[], depts: string[], isPerson: (s: string) => boolean): Block[] {

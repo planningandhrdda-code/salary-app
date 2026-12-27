@@ -134,9 +134,9 @@ function ImportBox({ small, onGrids }: { small: boolean; onGrids: (g: Grid[], na
   const input = useRef<HTMLInputElement>(null)
   const read = (f?: File) => { if (f) run(async () => { onGrids(await readFile(f), f.name) }) }
   return <section className={`drop${over ? ' over' : ''}${small ? ' small' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); read(e.dataTransfer.files[0]) }}>
-    <FileSpreadsheet className="huge" /><div><h2>Import a sheet</h2><p>Your usual salary sheet works as it is. The departments, names and amounts are read for you.</p></div>
+    <FileSpreadsheet className="huge" /><div><h2>Import a sheet or PDF</h2><p>Your usual salary sheet works as it is, and so does its PDF. The departments, names and amounts are read for you.</p></div>
     <div className="acts"><button className="btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Reading' : 'Choose a file'}</button><button className="link" onClick={() => setText('')}>Paste rows instead</button></div>
-    <input ref={input} type="file" hidden accept=".xlsx,.csv,.tsv" onChange={(e) => { read(e.target.files?.[0]); e.target.value = '' }} /><Err text={error} />
+    <input ref={input} type="file" hidden accept=".xlsx,.csv,.tsv,.pdf,application/pdf" onChange={(e) => { read(e.target.files?.[0]); e.target.value = '' }} /><Err text={error} />
     {text !== null && <Dialog title="Paste rows" onClose={() => setText(null)}><form onSubmit={(e) => { e.preventDefault(); onGrids([{ name: 'Pasted rows', rows: readText(text) }], ''); setText(null) }}><Field label="Rows from your sheet" hint="Copy the department titles too, or a table with its headings.">{(id) => <textarea id={id} className="mono" rows={9} value={text} onChange={(e) => setText(e.target.value)} />}</Field><button className="btn" disabled={!text.trim()}>Read the rows</button></form></Dialog>}
   </section>
 }
@@ -177,10 +177,12 @@ function ImportDialog({ found, data, act, draft, setDraft, onClose }: { found: {
     setDraft((d) => ({ period: says && !old ? says : d.period, names: { ...d.names, ...learned }, rows: replace ? rows : [...d.rows, ...rows] }))
     onClose()
   })
-  if (!all.length) return <Dialog title="Nothing was found" onClose={onClose}><p>The sheet needs a department title with names and amounts under it, or a table with the headings Name, Department and Amount.</p><p className="quiet">If the amounts are formulas, open the file, save it once and try again.</p></Dialog>
+  const warn = found.grids.flatMap((g) => g.notes ?? []).map((x) => <p className="info" key={x}>{x}</p>)
+  if (!all.length) return <Dialog title="Nothing was found" onClose={onClose}>{warn}<p>The file needs a department title with names and amounts under it, or a table with the headings Name, Department and Amount.</p><p className="quiet">If the amounts are formulas, open the file, save it once and try again.</p></Dialog>
   return <Dialog title={found.name || 'Pasted rows'} onClose={onClose}>
     <form onSubmit={(e) => { e.preventDefault(); save(draft.rows.length > 0) }}>
       <p className="tile soft read"><b className="num">{money(sum)} EGP</b><span>{kept.length} lines for {people(new Set(kept.map((r) => idOf(r.name) || r.name)).size)} in {used.length} {used.length === 1 ? 'department' : 'departments'}</span></p>
+      {found.grids.some((g) => g.pdf) && <p className="info">This was read from a PDF. Compare the total and each department with the file before you go on.</p>}{warn}
       {old && <p className="info">This sheet is for {says}, which is already in the app. Go on only if you want its numbers in {draft.period || 'the new period'}.</p>}
       {periods.length > 1 && <Field label="Which period in the sheet?">{(id) => <select id={id} value={only} onChange={(e) => setOnly(e.target.value)}>{periods.map((x) => <option key={x}>{x}</option>)}</select>}</Field>}
       {ask.length > 0 && <fieldset><legend>Who are these?</legend>{ask.map((n, i) => <div className="who-is" key={n}><label htmlFor={`who-${i}`}><b>{n}</b><small>{used.filter((b) => b.rows.some((r) => plainName(r.name) === plainName(n))).map((b) => `${deptOf(b)} ${money(b.rows.filter((r) => plainName(r.name) === plainName(n)).reduce((s, r) => s + r.amount, 0))}`).join(', ')}</small></label>

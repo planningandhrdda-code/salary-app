@@ -13,7 +13,7 @@ export function Password({ id, value, onChange, autoComplete }: { id: string; va
 function Gate({ children }: { children: React.ReactNode }) {
   const page = useRef<HTMLElement>(null)
   useEyes(page)
-  return <main className="gate" ref={page}><CrowdStart /><section className="gate-form"><img src="./logo-white.png" alt="Daif Academy" className="logo" />{children}</section><CrowdEnd /></main>
+  return <main className="gate" ref={page}><CrowdStart /><section className="gate-form"><img src="./logo.svg" alt="Daif Academy" className="logo" />{children}</section><CrowdEnd /></main>
 }
 
 export function Login({ linkKey, notice, onDone }: { linkKey: string | null; notice: string; onDone: (v: View, password: string) => void }) {

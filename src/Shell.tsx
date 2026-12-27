@@ -29,13 +29,13 @@ export function Shell({ list, at, go, name, role, onAccount, signOut, children }
   </>
   return (
     <div className="shell">
-      <aside className="side no-print"><p className="brand"><img src="./logo-white.png" alt="Daif Academy" /></p>{menu}</aside>
+      <aside className="side no-print"><p className="brand"><img src="./logo.svg" alt="Daif Academy" /></p>{menu}</aside>
       <header className="strip no-print">
         <button className="icon" aria-label={open ? 'Menu, there are open reports' : 'Menu'} aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}><Menu />{open && <i />}</button>
-        <p className="brand"><img src="./logo-white.png" alt="Daif Academy" /></p>
+        <p className="brand"><img src="./logo.svg" alt="Daif Academy" /></p>
       </header>
       <dialog ref={drawer} className="drawer side" aria-label="Menu" onClick={(e) => { if (e.target === drawer.current) shut() }}>
-        <header><p className="brand"><img src="./logo-white.png" alt="" /></p><button className="icon" aria-label="Close menu" onClick={shut}><X /></button></header>{menu}
+        <header><p className="brand"><img src="./logo.svg" alt="" /></p><button className="icon" aria-label="Close menu" onClick={shut}><X /></button></header>{menu}
       </dialog>
       <main>{children}</main>
     </div>
