@@ -38,9 +38,9 @@ export function CopyButton({ text, label, className = 'btn small' }: { text: str
 }
 
 /** Asks once, in place, before something is removed. */
-export function Sure({ label, ask, onYes, busy }: { label: ReactNode; ask: string; onYes: () => void; busy?: boolean }) {
+export function Sure({ label, ask, onYes, busy, className = 'link' }: { className?: string; label: ReactNode; ask: string; onYes: () => void; busy?: boolean }) {
   const [open, setOpen] = useState(false)
-  if (!open) return <button type="button" className="link" disabled={busy} onClick={() => setOpen(true)}>{label}</button>
+  if (!open) return <button type="button" className={className} disabled={busy} onClick={() => setOpen(true)}>{label}</button>
   return <span className="sure">{ask} <button type="button" className="link" onClick={() => { setOpen(false); onYes() }}>Yes</button> <button type="button" className="link" onClick={() => setOpen(false)}>No</button></span>
 }
 

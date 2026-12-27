@@ -5,6 +5,8 @@ import { Columns } from './Columns.tsx'
 import { Lens, STAINS } from './Lens.tsx'
 import { Exports } from './export.tsx'
 import { MyAccount } from './Account.tsx'
+import { Tell } from './Notify.tsx'
+import { usePush } from './push.ts'
 import { byDept, chatText, day, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum } from './logic.ts'
 import { Payroll } from './Payroll.tsx'
 import { NewPeriod, useDraft } from './NewPeriod.tsx'
@@ -33,7 +35,7 @@ export function AdminPage({ data, act, setView, signOut }: { data: Admin; act: A
   const period = periods.includes(chosen) ? chosen : data.current || periods[0] || ''
   const prev = periods[periods.indexOf(period) + 1] ?? null
   const { busy, error, run } = useBusy()
-  const prep = useDraft(data, act)
+  const prep = useDraft(data, act), push = usePush('ADMIN')
   const nameOf = (id: string) => data.roster.find((r) => r.id === id)?.name ?? (id ? 'Unknown' : 'General')
   const p: P = { data, period, periods, prev, act, nameOf }
   const refresh = () => run(async () => { await act('open'); setFresh(true); setTimeout(() => setFresh(false), 1800) })
@@ -54,7 +56,7 @@ export function AdminPage({ data, act, setView, signOut }: { data: Admin; act: A
       {at === 'notes' && <Notes {...p} />}
       {at === 'logins' && <Logins {...p} />}
       {at === 'settings' && <Settings key={data.current + data.ready} {...p} />}
-      {at === 'account' && <MyAccount name="Dr Khaled" role="Admin" username={data.username} link={data.key} setView={setView} />}
+      {at === 'account' && <MyAccount name="Dr Khaled" role="Admin" username={data.username} link={data.key} push={push} setView={setView} />}
     </Shell>
   )
 }
@@ -87,7 +89,7 @@ function Overview(p: P & { go: (id: string) => void }) {
     ...cur.filter((l) => /deduct/i.test(l.dept) && l.amount > 0).map((l) => `${l.name} has a deduction that adds money. It should be negative.`),
     ...(missing.length ? [`${missing.length} people on the team have no salary this period: ${missing.join(', ')}.`] : []),
   ]
-  const setReady = (ready: boolean) => run(() => act('settings_save', { period: data.current, ready, top: data.top }))
+  const hide = () => run(() => act('settings_save', { period: data.current, ready: false, top: data.top }))
   return <div className="bento">
     <section className="tile azure hero">
       <div>
@@ -95,7 +97,7 @@ function Overview(p: P & { go: (id: string) => void }) {
         {cur.length ? <><p className="big">{money(total)}<small>EGP</small></p>
           {prev && pre.length > 0 && <p className="chip">{signed(total - last)} ({signed(Math.round(((total - last) / last) * 1000) / 10)}%) from {prev}</p>}</>
           : <><h2 className="mid">No salaries yet</h2><button className="btn dark" onClick={() => go('new-period')}><Plus /> New period</button></>}
-        {isNow && <p className="state"><i className={data.ready ? 'on' : ''} />{data.ready ? 'Assistants can see it' : 'Hidden from assistants'} {data.ready ? <Sure busy={busy} label="Hide" ask="Hide it from everyone?" onYes={() => setReady(false)} /> : cur.length > 0 && <Sure busy={busy} label="Show it" ask="Show it to everyone?" onYes={() => setReady(true)} />}</p>}
+        {isNow && <p className="state"><i className={data.ready ? 'on' : ''} />{data.ready ? 'Assistants can see it' : 'Hidden from assistants'} {data.ready ? <Sure busy={busy} label="Hide" ask="Hide it from everyone?" onYes={hide} /> : null}</p>}
         <Err text={error} />
       </div>
       {cells.length > 0 && <div className="lens-box"><Lens cells={cells} onPick={setDept} label="Total salaries, one cell for each department" /><p>Tap a department to see every month</p></div>}
@@ -111,6 +113,7 @@ function Overview(p: P & { go: (id: string) => void }) {
       <button className="tile blush" onClick={() => go('reports')}><h2>Open reports</h2><p className="num">{open}</p></button>
       <button className="tile ice" onClick={() => go('ratings')}><h2>Rating</h2><p className="num">{ratings.length ? (ratings.reduce((s, r) => s + r.stars, 0) / ratings.length).toFixed(1) : 'None'}</p></button>
     </div>
+    {isNow && cur.length > 0 && (!data.ready || data.notices.some((n) => n.period === period && !n.old)) && <Tell data={data} act={act} period={period} />}
     {depts.length > 0 && <section className="wide"><h2>Departments</h2>
       <ul className="bars">{depts.map((d, i) => { const b = before.find((x) => x.dept === d.dept)?.total; return <li key={d.dept}><button aria-haspopup="dialog" onClick={() => setDept(d.dept)}>
         <span>{d.dept}<small>{d.ids.size} {d.ids.size === 1 ? 'person' : 'people'}{prev && pre.length > 0 && (b === undefined ? ', new this period' : d.total === b ? ', same as before' : `, ${signed(d.total - b)}`)}</small></span><b>{money(d.total)}</b>
@@ -342,6 +345,7 @@ function Settings({ data, act }: P) {
   return <section className="full"><form className="tile soft narrow" onSubmit={(e) => { e.preventDefault(); run(async () => { await act('settings_save', { period, ready, top }); setSaved(true) }) }}>
     <Field label="Current period" hint="Assistants see this one first. Older periods are always visible.">{(id) => <input id={id} value={period} onChange={(e) => { setPeriod(e.target.value); setReady(false); setSaved(false) }} />}</Field><Err text={problem} />
     <label className="check"><input type="checkbox" checked={ready} onChange={(e) => { setReady(e.target.checked); setSaved(false) }} /> Assistants can see the current period</label>
+    <p className="quiet">The first time a period is shown, the team gets "Your salary is ready" on their phones.</p>
     {top.map((t, i) => <Field key={i} label={`Top achiever ${i + 1}`}>{(id) => <input id={id} value={t} onChange={(e) => { setTop(top.map((x, k) => (k === i ? e.target.value : x))); setSaved(false) }} />}</Field>)}
     <Err text={error} /><button className="btn" disabled={busy || !!problem}>Save settings</button>{saved && <span role="status"> Saved.</span>}
   </form></section>

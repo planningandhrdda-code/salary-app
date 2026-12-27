@@ -35,6 +35,15 @@ A period that already has salaries is refused. The period after `NOV-DEC 2026` i
 
 ## People
 
+"Tell the team" (in New period, and in Overview until the period is shown) sends the three notifications of a period: being prepared, with the accountant, ready to collect. "Show it" sends the last one by itself. Each goes once for a period and carries no amounts. The words are in `salary.notice_text` (`supabase/009_notifications.sql`), the sender is the Edge Function `supabase/functions/salary-push`, and `public/sw.js` shows them. On an iPhone they work only in the app added to the Home Screen.
+
+After running 009 in a new project, deploy the function (without JWT checks, it has its own key), then:
+
+```sql
+update salary.push_secret set url = 'https://<project>.supabase.co/functions/v1/salary-push';
+select salary.push_call('{"keys":true}');
+```
+
 "Links and logins" is one table of everyone. "Show passwords" lists each assistant's password, read from `salary.passwords` only when it is pressed; the assistants are told this where they type one. The admin's own password is never stored that way. A password chosen before 27 December 2026 appears after that person's next sign-in. "Edit" changes a name, marks a person as Stopped (no sign-in, past salaries stay), makes a new password, or deletes. Deleting stops the sign-in and takes the name off the lists. Past salaries stay, and the person can be brought back.
 
 ## Manager login

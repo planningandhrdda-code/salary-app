@@ -3,6 +3,7 @@ import { Check, FileSpreadsheet, MessageSquareText, Plus, X } from 'lucide-react
 import { call, type Act, type Admin } from './api.ts'
 import { amountOf, isDeduction, money, net, nextPeriod, num, periodIn, periodProblem, signed, sortPeriods, type Draft, type DraftRow, type Line } from './logic.ts'
 import { findBlocks, matchDept, matchPerson, plainName, readFile, readText, type Block, type Grid } from './sheet.ts'
+import { Tell } from './Notify.tsx'
 import { Dialog, Err, Face, Field, Sure, useBusy } from './ui.tsx'
 
 /** Suggests the month after the last one that has salaries. */
@@ -74,6 +75,7 @@ export function NewPeriod({ data, act, prep, onDone }: { data: Admin; act: Act; 
       <div><p className="count">{money(total)}<small>EGP for {people(who.length)}</small></p>{last && total !== 0 && <p className="chip">{signed(total - net(before))} from {last}</p>}</div>
     </section>
 
+    <Tell data={data} act={act} period={draft.period.trim()} />
     <ImportBox small={draft.rows.length > 0} onGrids={(grids, name) => setFound({ grids, name })} />
 
     <section className="full"><h2>Choose a department</h2>
@@ -88,7 +90,7 @@ export function NewPeriod({ data, act, prep, onDone }: { data: Admin; act: Act; 
           {open.length > 0 && <div className="err">Write an amount for: {[...new Set(open.map((r) => `${nameOf(r.id)} (${r.dept})`))].join(', ')}.</div>}
           {checks.length > 0 && <ul className="checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>}
           <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show it to assistants straight away</label>
-          <p>{show ? 'Everyone sees their salary as soon as you press the button.' : 'It stays hidden until you press "Show it" in Overview.'}</p>
+          <p>{show ? 'Everyone sees their salary and gets "Your salary is ready" as soon as you press the button.' : 'It stays hidden until you press "Show it" in Overview.'}</p>
           <Err text={error} /><button className="btn" disabled={busy || !!problem || open.length > 0}><Check /> {show ? 'Create and show' : 'Create'} {draft.period}</button>
           <Sure busy={busy} label="Clear everything" ask={`Remove all ${draft.rows.length} lines and start again?`} onYes={() => { setDraft(newDraft(data)); setDept('') }} />
         </form></div></section>}

@@ -4,6 +4,8 @@ import type { Act, Mine, View } from './api.ts'
 import { BlurredLens, Lens, STAINS } from './Lens.tsx'
 import { chatText, day, inNet, kindOf, money, net, PROBLEMS, signed, sortPeriods, sum, today, type Line } from './logic.ts'
 import { MyAccount } from './Account.tsx'
+import { AskNotify } from './Notify.tsx'
+import { usePush } from './push.ts'
 import { Columns } from './Columns.tsx'
 import { SlipButton } from './export.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
@@ -18,15 +20,18 @@ export function AssistantPage({ data, act, setView, signOut }: { data: Mine; act
   const periods = useMemo(() => sortPeriods([...data.lines.map((l) => l.period), data.current]), [data])
   const [period, setPeriod] = useState(data.current || periods[0] || '')
   const [at, go] = useSection(SECTIONS)
+  const push = usePush(data.id), step = data.step
   return (
     <Shell list={SECTIONS} at={at} go={go} name={data.name} role={`@${data.username}`} signOut={signOut}>
       <header className="top"><h1>{at === 'salary' ? `Hello, ${data.name.split(' ')[0]}` : at === 'months' ? 'Month by month' : at === 'rate' ? 'How was this month?' : at === 'account' ? 'My account' : 'Something wrong?'}</h1>
         {at !== 'months' && at !== 'account' && <Periods list={periods} value={period} onPick={setPeriod} />}</header>
+      {at === 'salary' && step && step.period !== data.current && <p className="info step"><b>{step.period}</b> {step.title}.</p>}
+      {at === 'salary' && <AskNotify push={push} />}
       {at === 'salary' && <Salary key={period} data={data} period={period} periods={periods} act={act} />}
       {at === 'months' && <Months data={data} periods={periods} period={period} onPick={(p) => { setPeriod(p); go('salary') }} />}
       {at === 'rate' && <Rate key={period} data={data} period={period} act={act} />}
       {at === 'report' && <Problems key={period} data={data} period={period} act={act} />}
-      {at === 'account' && <MyAccount name={data.name} role="Assistant" username={data.username} link={data.key} setView={setView} />}
+      {at === 'account' && <MyAccount name={data.name} role="Assistant" username={data.username} link={data.key} push={push} setView={setView} />}
       <p className="wish" lang="ar" dir="rtl">كل شهر و انتم طيبين ♥️</p>
     </Shell>
   )
@@ -46,7 +51,7 @@ function Salary({ data, period, periods, act }: { data: Mine; period: string; pe
     <div className="bento">
       <section className="tile azure hero mine">
         <div>
-          {waiting ? <><h2 className="mid">Not in focus yet</h2><p>Your salary is still being prepared. It appears here as soon as it is ready.</p></>
+          {waiting ? <><h2 className="mid">{data.step?.period === period ? data.step.title : 'Not in focus yet'}</h2><p>{data.step?.period === period && data.step.kind === 'accountant' ? data.step.body : 'Your salary is still being prepared.'} You will see your salary here as soon as it is ready.</p></>
             : !mine.length ? <><h2 className="mid">No salary here</h2><p>There is nothing for you in {period}. If that looks wrong, send a report.</p></>
             : <><p className="big">{money(total)}<small>EGP</small></p>
               {before !== null && <p className="chip">{total === before ? `Same as ${older}` : `${signed(total - before)} from ${older}`}</p>}

@@ -6,6 +6,7 @@ import { call, hasSession, setToken, type Act, type View } from './api.ts'
 import { AdminPage } from './Admin.tsx'
 import { AssistantPage } from './Assistant.tsx'
 import { FirstTime, Login } from './Login.tsx'
+import { forgetPhone } from './push.ts'
 import { Update } from './Update.tsx'
 
 const keyFromUrl = () => location.hash.match(/^#\/me\/([0-9a-f]{32})$/)?.[1] ?? null
@@ -46,9 +47,16 @@ function App() {
     return () => { turns.current++; removeEventListener('hashchange', f) }
   }, [leave])
 
+  // A tap on a notification brings the open app forward: show what is new.
+  useEffect(() => {
+    const f = (e: MessageEvent) => { if (e.data === 'news' && hasSession()) act('open').catch(() => {}) }
+    navigator.serviceWorker?.addEventListener('message', f)
+    return () => navigator.serviceWorker?.removeEventListener('message', f)
+  }, [act])
+
   // Once signed in, the link leaves the address bar, so Refresh opens the app again.
   const enter = (v: View) => { if (keyFromUrl()) { history.replaceState(null, '', location.pathname); setLinkKey(null) } setNotice(''); setView(v) }
-  const signOut = () => { call('logout').catch(() => {}); history.replaceState(null, '', location.pathname); leave() }
+  const signOut = async () => { await Promise.race([forgetPhone(), new Promise((r) => setTimeout(r, 2000))]); call('logout').catch(() => {}); history.replaceState(null, '', location.pathname); leave() }
   if (loading) return <p className="loading" role="status">Opening your salary…</p>
   if (!view) return <Login key={linkKey ?? ''} linkKey={linkKey} notice={notice} onDone={(v, p) => { setPassword(p); enter(v) }} />
   if (view.mustChange) return <FirstTime who={view} password={password} onSaved={(v) => { setPassword(''); setView(v) }} onLeave={signOut} />
