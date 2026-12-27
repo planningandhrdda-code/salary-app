@@ -6,6 +6,7 @@ import { call, hasSession, setToken, type Act, type View } from './api.ts'
 import { AdminPage } from './Admin.tsx'
 import { AssistantPage } from './Assistant.tsx'
 import { FirstTime, Login } from './Login.tsx'
+import { Update } from './Update.tsx'
 
 const keyFromUrl = () => location.hash.match(/^#\/me\/([0-9a-f]{32})$/)?.[1] ?? null
 
@@ -41,4 +42,4 @@ function App() {
   return view.role === 'admin' ? <AdminPage data={view} act={act} setView={setView} signOut={signOut} /> : <AssistantPage data={view} act={act} setView={setView} signOut={signOut} />
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><Update /><App /></StrictMode>)

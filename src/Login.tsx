@@ -52,28 +52,29 @@ export function Login({ linkKey, notice, onDone }: { linkKey: string | null; not
   )
 }
 
-/** Used on the first sign-in, and later from the account menu. */
-export function AccountForm({ username: old, current: known, onSaved, button }: { username: string; current?: string; onSaved: (v: View) => void; button: string }) {
+/** The first sign-in asks for both. Later, My account changes one part at a time. */
+export function AccountForm({ part, username: old, current: known, onSaved, button }: { part?: 'username' | 'password'; username: string; current?: string; onSaved: (v: View) => void; button: string }) {
   const [username, setUsername] = useState(old)
   const [current, setCurrent] = useState(known ?? '')
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
   const { busy, error, run } = useBusy()
+  const name = part !== 'password', pass = part !== 'username'
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     run(async () => {
-      if (password !== again) throw new Error('The two new passwords are not the same.')
+      if (pass && password !== again) throw new Error('The two new passwords are not the same.')
       onSaved(await call<View>('account_save', { current, username, password }))
     })
   }
   return (
     <form onSubmit={submit}>
-      <Field label="Username" hint="English letters or numbers, no spaces.">{(id) => <input id={id} value={username} autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={(e) => setUsername(e.target.value)} />}</Field>
+      {name && <Field label="Username" hint="English letters or numbers, no spaces.">{(id) => <input id={id} value={username} autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={(e) => setUsername(e.target.value)} />}</Field>}
       {!known && <Field label="Current password">{(id) => <Password id={id} value={current} onChange={setCurrent} autoComplete="current-password" />}</Field>}
-      <Field label="New password" hint="At least 8 characters.">{(id) => <Password id={id} value={password} onChange={setPassword} autoComplete="new-password" />}</Field>
-      <Field label="New password again">{(id) => <Password id={id} value={again} onChange={setAgain} autoComplete="new-password" />}</Field>
+      {pass && <><Field label="New password" hint="At least 8 characters.">{(id) => <Password id={id} value={password} onChange={setPassword} autoComplete="new-password" />}</Field>
+      <Field label="New password again">{(id) => <Password id={id} value={again} onChange={setAgain} autoComplete="new-password" />}</Field></>}
       <Err text={error} />
-      <button className="btn" disabled={busy || !current || !password || !again}>{busy ? 'Saving…' : button}</button>
+      <button className="btn" disabled={busy || !current || (pass ? !password || !again : username.trim() === old)}>{busy ? 'Saving…' : button}</button>
     </form>
   )
 }

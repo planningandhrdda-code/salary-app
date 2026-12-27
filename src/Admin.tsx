@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { CalendarPlus, ChartPie, Check, HandCoins, KeyRound, MessageCircleWarning, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Settings as Gear, Star, Trash2, Users } from 'lucide-react'
+import { CalendarPlus, ChartPie, Check, CircleUserRound, HandCoins, KeyRound, MessageCircleWarning, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Settings as Gear, Star, Trash2, Users } from 'lucide-react'
 import { personalLink, type Act, type Admin, type NewAccount, type Person, type View } from './api.ts'
 import { Columns } from './Columns.tsx'
 import { Lens, STAINS } from './Lens.tsx'
 import { Exports } from './export.tsx'
-import { AccountForm } from './Login.tsx'
+import { MyAccount } from './Account.tsx'
 import { byDept, chatText, day, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum } from './logic.ts'
 import { NewPeriod, useDraft } from './NewPeriod.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
@@ -16,7 +16,8 @@ const SECTIONS: Section[] = [
   { id: 'people', label: 'People', icon: Users, hue: 'sky' }, { id: 'salaries', label: 'Salaries', icon: ReceiptText, hue: 'ice' },
   { id: 'reports', label: 'Reports', icon: MessageCircleWarning, hue: 'blush' }, { id: 'ratings', label: 'Ratings', icon: Star, hue: 'mist' },
   { id: 'notes', label: 'Notes', icon: NotebookPen, hue: 'mint' }, { id: 'logins', label: 'Links and logins', icon: KeyRound, hue: 'rose' },
-  { id: 'settings', label: 'Settings', icon: Gear, hue: 'grey' }]
+  { id: 'settings', label: 'Settings', icon: Gear, hue: 'grey' },
+  { id: 'account', label: 'My account', icon: CircleUserRound, hue: 'azure' }]
 const BY_PERIOD = ['overview', 'received', 'people', 'salaries', 'ratings']
 type P = { data: Admin; period: string; periods: string[]; prev: string | null; act: Act; nameOf: (id: string) => string }
 
@@ -24,7 +25,6 @@ export function AdminPage({ data, act, setView, signOut }: { data: Admin; act: A
   const open = data.complaints.filter((c) => c.status !== 'Resolved').length
   const list = SECTIONS.map((s) => (s.id === 'reports' ? { ...s, badge: open } : s))
   const [at, go] = useSection(SECTIONS)
-  const [account, setAccount] = useState(false)
   const [fresh, setFresh] = useState(false)
   const periods = useMemo(() => sortPeriods([...data.lines.map((l) => l.period), data.current]), [data])
   const [chosen, setPeriod] = useState('')
@@ -36,7 +36,7 @@ export function AdminPage({ data, act, setView, signOut }: { data: Admin; act: A
   const p: P = { data, period, periods, prev, act, nameOf }
   const refresh = () => run(async () => { await act('open'); setFresh(true); setTimeout(() => setFresh(false), 1800) })
   return (
-    <Shell list={list} at={at} go={go} name="Dr Khaled" role="Admin" onAccount={() => setAccount(true)} signOut={signOut}>
+    <Shell list={list} at={at} go={go} name="Dr Khaled" role="Admin" signOut={signOut}>
       <header className="top"><h1>{SECTIONS.find((s) => s.id === at)!.label}</h1>
         {BY_PERIOD.includes(at) && <Periods list={periods} value={period} onPick={setPeriod} />}
         <button className="round" aria-label="Refresh" disabled={busy} onClick={refresh}>{fresh ? <Check /> : <RefreshCw className={busy ? 'spin' : ''} />}<span aria-live="polite">{busy ? 'Loading' : fresh ? 'Up to date' : 'Refresh'}</span></button></header>
@@ -51,7 +51,7 @@ export function AdminPage({ data, act, setView, signOut }: { data: Admin; act: A
       {at === 'notes' && <Notes {...p} />}
       {at === 'logins' && <Logins {...p} />}
       {at === 'settings' && <Settings key={data.current + data.ready} {...p} />}
-      {account && <Dialog title="Username and password" onClose={() => setAccount(false)}><AccountForm username={data.username} onSaved={(v) => { setView(v); setAccount(false) }} button="Save" /></Dialog>}
+      {at === 'account' && <MyAccount name="Dr Khaled" role="Admin" username={data.username} link={data.key} setView={setView} />}
     </Shell>
   )
 }

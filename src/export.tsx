@@ -42,7 +42,7 @@ function Paper({ list, title, period, onDone }: { list: Paid[]; title: string; p
   return createPortal(<article className="paper">
     <header><img ref={logo} src="./logo.svg" alt="Daif Academy" /><div><h1>Salaries</h1><p>{period}</p></div><dl><div><dt>Total</dt><dd>{money(net(lines))} EGP</dd></div><div><dt>People</dt><dd>{list.length}</dd></div></dl></header>
     <section><h2>Departments</h2><ul className="paper-depts">{depts.map((d) => <li key={d.dept}><span>{d.dept}<small>{d.ids.size} {d.ids.size === 1 ? 'person' : 'people'}</small></span><i><em style={{ width: `${Math.max(0, d.total / top) * 100}%` }} /></i><b>{money(d.total)}</b></li>)}</ul></section>
-    <section><h2>Every salary in detail</h2><ul className="paper-people">{list.map((p) => <li key={p.id}><h3>{p.name}<b>{money(p.total)}</b></h3>
+    <section className="next-page"><h2>Every salary in detail</h2><ul className="paper-people">{list.map((p) => <li key={p.id}><h3>{p.name}<b>{money(p.total)}</b></h3>
       <ul>{p.lines.map((l, i) => <li key={l.no ?? i}><span>{l.dept || 'No department'}{chatText(l) && <small>{chatText(l)}</small>}{kindOf(l) === 'carry' && <small>Not in this total, added to another period</small>}{l.note && <small dir="auto">{l.note}</small>}</span><b className={l.amount < 0 ? 'down' : ''}>{money(l.amount)}</b></li>)}</ul></li>)}</ul></section>
     <footer>Daif Academy, confidential. All amounts in EGP. Printed {day(today())}.</footer>
   </article>, document.body)

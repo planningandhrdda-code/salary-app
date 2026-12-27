@@ -1,32 +1,32 @@
 import { useMemo, useState } from 'react'
-import { ChartNoAxesColumn, CircleCheckBig, Download, MessageCircleWarning, Microscope, Star } from 'lucide-react'
+import { ChartNoAxesColumn, CircleCheckBig, CircleUserRound, Download, MessageCircleWarning, Microscope, Star } from 'lucide-react'
 import type { Act, Mine, View } from './api.ts'
 import { BlurredLens, Lens, STAINS } from './Lens.tsx'
-import { AccountForm } from './Login.tsx'
 import { chatText, day, inNet, kindOf, money, net, PROBLEMS, signed, sortPeriods, sum, today, type Line } from './logic.ts'
+import { MyAccount } from './Account.tsx'
 import { Columns } from './Columns.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
 import { Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
 
 const SECTIONS: Section[] = [
   { id: 'salary', label: 'My salary', icon: Microscope, hue: 'azure' }, { id: 'months', label: 'Months', icon: ChartNoAxesColumn, hue: 'ice' },
-  { id: 'rate', label: 'Rate us', icon: Star, hue: 'mist' }, { id: 'report', label: 'Report', icon: MessageCircleWarning, hue: 'blush' }]
+  { id: 'rate', label: 'Rate us', icon: Star, hue: 'mist' }, { id: 'report', label: 'Report', icon: MessageCircleWarning, hue: 'blush' },
+  { id: 'account', label: 'My account', icon: CircleUserRound, hue: 'mint' }]
 
 export function AssistantPage({ data, act, setView, signOut }: { data: Mine; act: Act; setView: (v: View) => void; signOut: () => void }) {
   const periods = useMemo(() => sortPeriods([...data.lines.map((l) => l.period), data.current]), [data])
   const [period, setPeriod] = useState(data.current || periods[0] || '')
-  const [account, setAccount] = useState(false)
   const [at, go] = useSection(SECTIONS)
   return (
-    <Shell list={SECTIONS} at={at} go={go} name={data.name} role={`@${data.username}`} onAccount={() => setAccount(true)} signOut={signOut}>
-      <header className="top"><h1>{at === 'salary' ? `Hello, ${data.name.split(' ')[0]}` : at === 'months' ? 'Month by month' : at === 'rate' ? 'How was this month?' : 'Something wrong?'}</h1>
-        {at !== 'months' && <Periods list={periods} value={period} onPick={setPeriod} />}</header>
+    <Shell list={SECTIONS} at={at} go={go} name={data.name} role={`@${data.username}`} signOut={signOut}>
+      <header className="top"><h1>{at === 'salary' ? `Hello, ${data.name.split(' ')[0]}` : at === 'months' ? 'Month by month' : at === 'rate' ? 'How was this month?' : at === 'account' ? 'My account' : 'Something wrong?'}</h1>
+        {at !== 'months' && at !== 'account' && <Periods list={periods} value={period} onPick={setPeriod} />}</header>
       {at === 'salary' && <Salary key={period} data={data} period={period} periods={periods} act={act} />}
       {at === 'months' && <Months data={data} periods={periods} period={period} onPick={(p) => { setPeriod(p); go('salary') }} />}
       {at === 'rate' && <Rate key={period} data={data} period={period} act={act} />}
       {at === 'report' && <Problems key={period} data={data} period={period} act={act} />}
+      {at === 'account' && <MyAccount name={data.name} role="Assistant" username={data.username} link={data.key} setView={setView} />}
       <p className="wish" lang="ar" dir="rtl">كل شهر و انتم طيبين ♥️</p>
-      {account && <Dialog title="Username and password" onClose={() => setAccount(false)}><AccountForm username={data.username} onSaved={(v) => { setView(v); setAccount(false) }} button="Save" /></Dialog>}
     </Shell>
   )
 }

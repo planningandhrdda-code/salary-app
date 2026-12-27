@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { KeyRound, LogOut, Menu, X, type LucideIcon } from 'lucide-react'
+import { LogOut, Menu, X, type LucideIcon } from 'lucide-react'
 
 export type Section = { id: string; label: string; icon: LucideIcon; hue: string; badge?: number }
 
@@ -17,7 +17,7 @@ export function useSection(list: Section[]) {
   return [id, (to: string) => { location.hash = `/${to}` }] as const
 }
 
-export function Shell({ list, at, go, name, role, onAccount, signOut, children }: { list: Section[]; at: string; go: (id: string) => void; name: string; role: string; onAccount: () => void; signOut: () => void; children: ReactNode }) {
+export function Shell({ list, at, go, name, role, signOut, children }: { list: Section[]; at: string; go: (id: string) => void; name: string; role: string; signOut: () => void; children: ReactNode }) {
   const drawer = useRef<HTMLDialogElement>(null) // the same menu, slid in from the side on a phone
   useEffect(() => { scrollTo(0, 0) }, []) // the sign-in page is longer than a phone and may have been scrolled
   const shut = () => drawer.current?.close()
@@ -26,7 +26,6 @@ export function Shell({ list, at, go, name, role, onAccount, signOut, children }
     <nav aria-label="Sections">{list.map((s) => <button key={s.id} aria-current={s.id === at ? 'page' : undefined} onClick={() => { shut(); go(s.id) }}>
       <i className={s.hue}><s.icon /></i><span>{s.label}</span>{!!s.badge && <b aria-label={`${s.badge} open`}>{s.badge}</b>}</button>)}</nav>
     <div className="who"><p><b>{name}</b><span>{role}</span></p>
-      <button className="icon" aria-label="Username and password" title="Username and password" onClick={() => { shut(); onAccount() }}><KeyRound /></button>
       <button className="icon" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut /></button></div>
   </>
   return (
