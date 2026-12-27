@@ -5,8 +5,9 @@ import { byDept, chatText, day, inNet, kindOf, money, net, signed, sum, today, t
 
 // Real PDF pages, drawn line by line in millimetres on A4. Nothing here is printed from the screen.
 export type Paid = { id: string; name: string; lines: Line[]; total: number }
-type Style = { size?: number; bold?: boolean; color?: string; align?: 'left' | 'right' }
-const L = 16, R = 194, BOTTOM = 278, INK = '#1d2f3a', PETROL = '#125471', SOFT = '#5d6974', HAIR = '#d3dae0', BAND = '#f2f6f8', RED = '#a62f47'
+export type Style = { size?: number; bold?: boolean; color?: string; align?: 'left' | 'right' | 'center' }
+export const INK = '#1d2f3a', PETROL = '#125471', SOFT = '#5d6974'
+const L = 16, R = 194, BOTTOM = 278, HAIR = '#d3dae0', BAND = '#f2f6f8', RED = '#a62f47'
 const PLAIN = /^[\u0020-\u007e\u00a0-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u2212]*$/
 
 const base64 = async (url: string) => {
@@ -20,7 +21,7 @@ let kit: Promise<[string, string, string]> | null = null
 /** Fetches the fonts and the logo once. */
 export const prepare = () => (kit ??= Promise.all([base64(regular), base64(bold), fetch('./logo.svg').then((r) => r.text())]).catch((e) => { kit = null; throw e }))
 
-class Page {
+export class Page {
   doc: jsPDF; y = 0
   private ctx = document.createElement('canvas').getContext('2d')!
   private constructor(private logo: string, title: string) {
@@ -43,7 +44,7 @@ class Page {
     this.shape(st, k); this.ctx.fillStyle = st.color ?? INK; this.ctx.textBaseline = 'alphabetic'; this.ctx.textAlign = 'left'
     this.ctx.fillText(s, k, h * k * .7)
     const mm = 25.4 / 72, wide = w * mm
-    this.doc.addImage(c.toDataURL('image/png'), 'PNG', st.align === 'right' ? x - wide : x, y - h * mm * .7, wide, h * mm)
+    this.doc.addImage(c.toDataURL('image/png'), 'PNG', st.align === 'right' ? x - wide : st.align === 'center' ? x - wide / 2 : x, y - h * mm * .7, wide, h * mm)
   }
   wrap(s: string, max: number, st: Style): string[] {
     const out: string[] = []
@@ -59,7 +60,7 @@ class Page {
   line(y: number, color = HAIR, w = .2, from = L, to = R) { this.doc.setDrawColor(color).setLineWidth(w).line(from, y, to, y) }
   box(x: number, y: number, w: number, h: number, color: string) { this.doc.setFillColor(color).rect(x, y, w, h, 'F') }
   /** The academy logo as shapes, so it stays sharp at any zoom. */
-  mark(x: number, y: number, h: number) {
+  mark(x: number, y: number, h: number, color = PETROL) {
     const [, , W, H] = this.logo.match(/viewBox="([^"]+)"/)![1].split(' ').map(Number), k = h / H, ops: { op: string; c: number[] }[] = []
     for (const [, op, nums] of this.logo.match(/ d="([^"]+)"/)![1].matchAll(/([MLCz])([^MLCz]*)/g)) {
       const n = (nums.match(/-?[\d.]+/g) ?? []).map(Number).map((v, i) => (i % 2 ? y : x) + v * k)
@@ -67,7 +68,7 @@ class Page {
       const step = op === 'C' ? 6 : 2
       for (let i = 0; i < n.length; i += step) ops.push({ op: op === 'C' ? 'c' : op === 'M' && i === 0 ? 'm' : 'l', c: n.slice(i, i + step) })
     }
-    this.doc.setFillColor(PETROL).path(ops).fillEvenOdd()
+    this.doc.setFillColor(color).path(ops).fillEvenOdd()
     return W * k
   }
   /** First page heading. */

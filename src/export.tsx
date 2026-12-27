@@ -14,7 +14,7 @@ export const paidIn = (lines: Admin['lines'], period: string): Paid[] => {
 
 /** The report code is large, so it loads on its own once a page that needs it is open. */
 const report = () => import('./report.ts')
-const useReport = () => useEffect(() => { report().then((r) => r.prepare()).catch(() => { /* the button tries again and shows the reason */ }) }, [])
+export const useReport = () => useEffect(() => { report().then((r) => r.prepare()).catch(() => { /* the button tries again and shows the reason */ }) }, [])
 
 /** Excel holds only the name and the final salary. The PDF holds every line behind it. */
 export function Exports({ data, period, prev }: { data: Admin; period: string; prev: string | null }) {

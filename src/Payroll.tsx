@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Banknote, Building2, CalendarClock, CircleOff, ListChecks, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import { Banknote, Building2, CalendarClock, CircleOff, Download, ListChecks, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
 import type { Act, Admin, Rule, RuleGroup } from './api.ts'
+import { useReport } from './export.tsx'
 import { byDept, day, fixedTotal, money } from './logic.ts'
+import { save } from './save.ts'
 import { Dialog, Err, Face, Field, Sure, useBusy } from './ui.tsx'
 
 const GROUPS: { id: RuleGroup; label: string; icon: LucideIcon; hue: string; first: string }[] = [
@@ -14,19 +16,23 @@ const isNumber = (s: string) => /\d/.test(s)
 /** How each department is paid. Only the admin gets this from the database. */
 export function Payroll({ data, act }: { data: Admin; act: Act }) {
   const [edit, setEdit] = useState<Rule | null>(null)
+  const { busy, error, run } = useBusy()
+  useReport()
+  const pdf = () => run(async () => save(await (await import('./rulesPdf.ts')).rulesPdf(data.rules, GROUPS), 'Payroll rules.pdf'))
   const fixed = data.rules.filter((r) => r.grp === 'fixed'), all = fixedTotal(fixed.flatMap((r) => r.items))
   const people = new Set(fixed.flatMap((r) => r.items.map((i) => i.name.trim().toLowerCase()))).size
   const last = data.current, paid = byDept(data.lines.filter((l) => l.period === last))
   const paidFor = (title: string) => paid.find((d) => d.dept.toLowerCase() === title.toLowerCase())
   return <section className="full payroll">
     <div className="tile azure meter"><p className="count">{range(all)}<small>EGP fixed every month for {people} {people === 1 ? 'person' : 'people'}, before the work paid by count</small></p>
-      <button className="btn dark" onClick={() => setEdit({ no: 0, title: '', grp: 'task', items: [{ name: '', amount: '', note: '' }], notes: '', at: '' })}><Plus /> Add department</button></div>
+      <p className="acts"><button className="btn light" disabled={busy || !data.rules.length} onClick={pdf}><Download /> {busy ? 'Making the PDF' : 'Save as PDF'}</button><button className="btn dark" onClick={() => setEdit({ no: 0, title: '', grp: 'task', items: [{ name: '', amount: '', note: '' }], notes: '', at: '' })}><Plus /> Add department</button></p></div>
+    <Err text={error} />
     <p className="info">Only you can see this page. Changing a rule here does not change any salary that is already saved.</p>
     {GROUPS.map((g) => { const own = data.rules.filter((r) => r.grp === g.id); return own.length > 0 && <section key={g.id} className="rules">
       <h2><i className={g.hue}><g.icon /></i>{g.label}</h2>
       <div className="rule-cards">{own.map((r) => { const p = paidFor(r.title), t = fixedTotal(r.items); return <article key={r.no}>
         <header><h3>{r.title}</h3>{g.id === 'fixed' && r.items.length > 1 && <b>{range(t)}</b>}<button className="icon" aria-label={`Edit ${r.title}`} title="Edit" onClick={() => setEdit(r)}><Pencil /></button></header>
-        {r.items.length > 0 && <ul>{r.items.map((i, k) => <li key={k}>{(g.id === 'fixed' || g.id === 'hr') && <Face name={i.name} />}<span>{i.name}{i.note && <small dir="auto">{i.note}</small>}</span><b className={isNumber(i.amount) ? '' : 'word'}>{i.amount}{isNumber(i.amount) && !/egp|each/i.test(i.amount) && <small> EGP</small>}</b></li>)}</ul>}
+        {r.items.length > 0 && <ul>{r.items.map((i, k) => <li key={k}>{(g.id === 'fixed' || g.id === 'hr') && <Face name={i.name} />}<span>{i.name}{i.note && g.id !== 'fixed' && g.id !== 'hr' && <small dir="auto">{i.note}</small>}</span><b className={isNumber(i.amount) ? '' : 'word'}>{i.amount}{isNumber(i.amount) && !/egp|each/i.test(i.amount) && <small> EGP</small>}</b></li>)}</ul>}
         {r.notes && <ul className="checks">{r.notes.split('\n').filter((x) => x.trim()).map((x, k) => <li key={k} dir="auto">{x}</li>)}</ul>}
         <footer>{p ? `Paid in ${last}: ${money(p.total)} EGP to ${p.ids.size} ${p.ids.size === 1 ? 'person' : 'people'}. ` : ''}Last changed {day(r.at.slice(0, 10))}.</footer>
       </article> })}</div></section> })}
