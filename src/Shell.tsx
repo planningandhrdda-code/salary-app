@@ -1,6 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { KeyRound, LogOut, MoreHorizontal, type LucideIcon } from 'lucide-react'
-import { Dialog } from './ui.tsx'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { KeyRound, LogOut, Menu, X, type LucideIcon } from 'lucide-react'
 
 export type Section = { id: string; label: string; icon: LucideIcon; hue: string; badge?: number }
 
@@ -17,23 +16,27 @@ export function useSection(list: Section[]) {
 }
 
 export function Shell({ list, at, go, name, role, onAccount, signOut, children }: { list: Section[]; at: string; go: (id: string) => void; name: string; role: string; onAccount: () => void; signOut: () => void; children: ReactNode }) {
-  const [more, setMore] = useState(false)
-  const fits = list.length <= 5, first = fits ? list : list.slice(0, 4), rest = fits ? [] : list.slice(4)
-  const item = (s: Section, after?: () => void) => <button key={s.id} aria-current={s.id === at ? 'page' : undefined} onClick={() => { go(s.id); after?.() }}>
-    <i className={s.hue}><s.icon /></i><span>{s.label}</span>{!!s.badge && <b aria-label={`${s.badge} open`}>{s.badge}</b>}</button>
+  const drawer = useRef<HTMLDialogElement>(null) // the same menu, slid in from the side on a phone
+  const shut = () => drawer.current?.close()
+  const open = list.some((s) => s.badge)
+  const menu = <>
+    <nav aria-label="Sections">{list.map((s) => <button key={s.id} aria-current={s.id === at ? 'page' : undefined} onClick={() => { shut(); go(s.id) }}>
+      <i className={s.hue}><s.icon /></i><span>{s.label}</span>{!!s.badge && <b aria-label={`${s.badge} open`}>{s.badge}</b>}</button>)}</nav>
+    <div className="who"><p><b>{name}</b><span>{role}</span></p>
+      <button className="icon" aria-label="Username and password" title="Username and password" onClick={() => { shut(); onAccount() }}><KeyRound /></button>
+      <button className="icon" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut /></button></div>
+  </>
   return (
     <div className="shell">
-      <aside className="side no-print">
+      <aside className="side no-print"><p className="brand"><img src="./logo.png" alt="Daif Academy" /></p>{menu}</aside>
+      <header className="strip no-print">
+        <button className="icon" aria-label={open ? 'Menu, there are open reports' : 'Menu'} aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}><Menu />{open && <i />}</button>
         <p className="brand"><img src="./logo.png" alt="Daif Academy" /></p>
-        <nav aria-label="Sections">{list.map((s) => item(s))}</nav>
-        <div className="who"><p><b>{name}</b><span>{role}</span></p>
-          <button className="icon" aria-label="Username and password" title="Username and password" onClick={onAccount}><KeyRound /></button>
-          <button className="icon" aria-label="Sign out" title="Sign out" onClick={signOut}><LogOut /></button></div>
-      </aside>
+      </header>
+      <dialog ref={drawer} className="drawer side" aria-label="Menu" onClick={(e) => { if (e.target === drawer.current) shut() }}>
+        <header><p className="brand"><img src="./logo.png" alt="" /></p><button className="icon" aria-label="Close menu" onClick={shut}><X /></button></header>{menu}
+      </dialog>
       <main>{children}</main>
-      <nav className="dock no-print" aria-label="Sections">{first.map((s) => item(s))}
-        {rest.length > 0 && <button aria-current={rest.some((s) => s.id === at) ? 'page' : undefined} onClick={() => setMore(true)}><i className="plain-i"><MoreHorizontal /></i><span>More</span></button>}</nav>
-      {more && <Dialog title="More" onClose={() => setMore(false)}><div className="sheet">{rest.map((s) => item(s, () => setMore(false)))}</div></Dialog>}
     </div>
   )
 }

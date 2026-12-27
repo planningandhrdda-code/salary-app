@@ -62,7 +62,7 @@ function useReceived({ data, period }: P) {
 
 function Overview(p: P & { go: (id: string) => void }) {
   const { data, period, periods, prev, act, nameOf, go } = p
-  const [picked, setPicked] = useState<string | null>(null)
+  const [dept, setDept] = useState<string | null>(null)
   const { busy, error, run } = useBusy()
   const { all, got, wait } = useReceived(p)
   const cur = data.lines.filter((l) => l.period === period), pre = data.lines.filter((l) => l.period === prev)
@@ -70,7 +70,7 @@ function Overview(p: P & { go: (id: string) => void }) {
   const cells = useMemo(() => depts.map((d) => ({ key: d.dept, label: d.dept, value: d.total })), [depts])
   const gone = before.filter((b) => !depts.some((d) => d.dept === b.dept))
   const total = net(cur), last = net(pre), kinds = (k: string) => sum(cur.filter((l) => kindOf(l) === k))
-  const max = Math.max(1, ...depts.map((d) => d.total)), show = depts.find((d) => d.dept === picked), isNow = period === data.current
+  const max = Math.max(1, ...depts.map((d) => d.total)), isNow = period === data.current
   const ratings = data.ratings.filter((r) => r.period === period), open = data.complaints.filter((c) => c.status !== 'Resolved').length
   const missing = isNow && cur.length ? data.roster.filter((r) => r.active && !cur.some((l) => l.id === r.id)).map((r) => r.name) : []
   const checks = [
@@ -90,33 +90,47 @@ function Overview(p: P & { go: (id: string) => void }) {
         {isNow && <p className="state"><i className={data.ready ? 'on' : ''} />{data.ready ? 'Assistants can see it' : 'Hidden from assistants'} {data.ready ? <Sure busy={busy} label="Hide" ask="Hide it from everyone?" onYes={() => setReady(false)} /> : cur.length > 0 && <Sure busy={busy} label="Show it" ask="Show it to everyone?" onYes={() => setReady(true)} />}</p>}
         <Err text={error} />
       </div>
-      {cells.length > 0 && <div className="lens-box"><Lens cells={cells} picked={picked} onPick={setPicked} label="Total salaries, one cell for each department" />
-        <p aria-live="polite">{show ? <><b>{show.dept}</b>, {money(show.total)} EGP, {show.ids.size} {show.ids.size === 1 ? 'person' : 'people'}</> : 'Tap a department to look closer'}</p></div>}
+      {cells.length > 0 && <div className="lens-box"><Lens cells={cells} onPick={setDept} label="Total salaries, one cell for each department" /><p>Tap a department to see every month</p></div>}
     </section>
-    <section className="tile teal side-tile">
-      <h2>Money received</h2>
-      <p className="count">{got.length}<small>of {all.length}</small></p>
-      <ul className="dots">{[...got, ...wait].map((r) => <li key={r.id} className={r.rc ? 'on' : ''} title={`${r.name}: ${r.rc ? 'received' : 'not yet'}`} />)}</ul>
-      <p>{!all.length ? 'No salaries in this period.' : wait.length ? `${wait.length} have not confirmed yet` : 'Everyone confirmed'}</p>
-      <button className="btn dark" onClick={() => go('received')}>See who</button>
-    </section>
-    <div className="four">
+    <div className="stack">
+      <button className="tile teal got" onClick={() => go('received')}>
+        <h2>Money received</h2><p className="num">{got.length} <small>of {all.length}</small></p>
+        <i className="track"><em style={{ width: `${all.length ? (got.length / all.length) * 100 : 0}%` }} /></i>
+        <span>{!all.length ? 'No salaries in this period' : wait.length ? `${wait.length} not yet, see who` : 'Everyone confirmed'}</span>
+      </button>
       <section className="tile yellow"><h2>Bonuses</h2><p className="num">{money(kinds('bonus'))}</p></section>
       <section className="tile coral"><h2>Deductions</h2><p className="num">{money(kinds('deduction'))}</p></section>
       <button className="tile pink" onClick={() => go('reports')}><h2>Open reports</h2><p className="num">{open}</p></button>
-      <button className="tile violet" onClick={() => go('ratings')}><h2>Rating</h2><p className="num">{ratings.length ? (ratings.reduce((s, r) => s + r.stars, 0) / ratings.length).toFixed(1) : 'None yet'}</p></button>
+      <button className="tile violet" onClick={() => go('ratings')}><h2>Rating</h2><p className="num">{ratings.length ? (ratings.reduce((s, r) => s + r.stars, 0) / ratings.length).toFixed(1) : 'None'}</p></button>
     </div>
     {depts.length > 0 && <section className="wide"><h2>Departments</h2>
-      <ul className="bars">{depts.map((d, i) => { const b = before.find((x) => x.dept === d.dept)?.total; return <li key={d.dept}><button aria-pressed={picked === d.dept} onClick={() => setPicked(picked === d.dept ? null : d.dept)}>
+      <ul className="bars">{depts.map((d, i) => { const b = before.find((x) => x.dept === d.dept)?.total; return <li key={d.dept}><button aria-haspopup="dialog" onClick={() => setDept(d.dept)}>
         <span>{d.dept}<small>{d.ids.size} {d.ids.size === 1 ? 'person' : 'people'}{prev && pre.length > 0 && (b === undefined ? ', new this period' : d.total === b ? ', same as before' : `, ${signed(d.total - b)}`)}</small></span><b>{money(d.total)}</b>
         <i><em style={{ width: `${(Math.abs(d.total) / max) * 100}%`, background: d.total < 0 ? 'var(--red)' : STAINS[i % STAINS.length][0] }} /></i></button></li> })}</ul>
-      {gone.length > 0 && <p className="quiet">Only in {prev}: {gone.map((g) => `${g.dept} (${money(g.total)})`).join(', ')}.</p>}</section>}
+      {gone.length > 0 && <p className="gone"><span>Only in {prev}:</span>{gone.map((g) => <button key={g.dept} className="link" onClick={() => setDept(g.dept)}>{g.dept}, {money(g.total)}</button>)}</p>}</section>}
     <div className="aside">
       <section className="tile ink"><h2>Month by month</h2><Columns rows={periods.map((x) => ({ key: x, n: net(data.lines.filter((l) => l.period === x)), on: x === period })).filter((x) => x.n).slice(0, 5).reverse()} /></section>
       {checks.length > 0 && <section className="tile soft"><h2>Worth checking</h2><ul className="checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul></section>}
       {ratings.some((r) => r.recs || r.feedback) && <section className="tile soft"><h2>What they said</h2><ul className="checks">{ratings.filter((r) => r.recs || r.feedback).slice(0, 4).map((r) => <li key={r.id}><b>{nameOf(r.id!)}</b><span dir="auto">{r.recs || r.feedback}</span></li>)}</ul></section>}
     </div>
+    {dept && <DeptDialog dept={dept} data={data} periods={periods} start={period} onClose={() => setDept(null)} />}
   </div>
+}
+
+/** One department across every month, and who got what in the month that is picked. */
+function DeptDialog({ dept, data, periods, start, onClose }: { dept: string; data: Admin; periods: string[]; start: string; onClose: () => void }) {
+  const [at, setAt] = useState(start)
+  const months = periods.map((x) => {
+    const d = byDept(data.lines.filter((l) => l.period === x)).find((y) => y.dept === dept)
+    return { x, total: d?.total ?? 0, people: d?.ids.size ?? 0 }
+  }).filter((m) => data.lines.some((l) => l.period === m.x)).reverse()
+  const now = months.find((m) => m.x === at), before = months[months.findIndex((m) => m.x === at) - 1]
+  const lines = data.lines.filter((l) => l.period === at && (l.dept || '(blank)') === dept).sort((a, b) => b.amount - a.amount)
+  return <Dialog title={dept} onClose={onClose}>
+    <div className="tile violet dept"><Columns rows={months.map((m) => ({ key: m.x, n: m.total, on: m.x === at, sub: m.people ? `${m.people} ${m.people === 1 ? 'person' : 'people'}` : 'Nothing' }))} onPick={setAt} /></div>
+    <div className="head"><h3>{at}</h3>{now && before && <p className="quiet">{now.total === before.total ? `Same as ${before.x}` : `${signed(now.total - before.total)} from ${before.x}`}</p>}</div>
+    {lines.length ? <ul className="plain ruled">{lines.map((l) => <li key={l.no}><span>{l.name}{chatText(l) && <small>{chatText(l)}</small>}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b></li>)}</ul> : <p>Nothing was paid for this in {at}.</p>}
+  </Dialog>
 }
 
 function Received(p: P) {
