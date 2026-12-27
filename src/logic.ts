@@ -42,6 +42,11 @@ export function fixedTotal(items: { amount: string }[]): [number, number] {
 }
 export const inNet = (ls: Line[]) => ls.filter((l) => kindOf(l) !== 'carry')
 export const net = (ls: Line[]) => sum(inNet(ls))
+/** HR decides and pays the on-ground team. They see their salary here like everyone else, but it stays out of the academic team's totals. */
+export const GROUND = 'On-ground team'
+export const isGround = (l: { dept: string }) => /on.?ground/i.test(l.dept)
+export const teamNet = (ls: Line[]) => net(ls.filter((l) => !isGround(l)))
+export const groundNet = (ls: Line[]) => net(ls.filter(isGround))
 export const money = (n: number) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }).replace('-', '−')
 /** 18,450 becomes 18.5k, for places where the full number does not fit. */
 export const short = (n: number) => (Math.abs(n) < 1000 ? money(n) : money(Math.round(n / 100) / 10) + 'k')

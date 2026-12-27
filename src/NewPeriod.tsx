@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Check, FileSpreadsheet, MessageSquareText, Plus, X } from 'lucide-react'
 import { call, type Act, type Admin } from './api.ts'
-import { amountOf, isDeduction, money, net, nextPeriod, num, periodIn, periodProblem, signed, sortPeriods, type Draft, type DraftRow, type Line } from './logic.ts'
+import { amountOf, GROUND, groundNet, isDeduction, isGround, money, net, nextPeriod, num, periodIn, periodProblem, signed, sortPeriods, teamNet, type Draft, type DraftRow, type Line } from './logic.ts'
 import { findBlocks, matchDept, matchPerson, plainName, readFile, readText, type Block, type Grid } from './sheet.ts'
 import { Tell } from './Notify.tsx'
 import { Dialog, Err, Face, Field, Sure, useBusy } from './ui.tsx'
@@ -40,6 +40,8 @@ export function useDraft(data: Admin, act: Act) {
 }
 type Prep = ReturnType<typeof useDraft>
 
+/** The people listed as paid by HR on the Payroll page. */
+const groundIds = (data: Admin) => { const names = data.rules.filter((r) => r.grp === 'hr').flatMap((r) => r.items.map((i) => i.name.trim().toLowerCase())); return data.roster.filter((r) => r.active && names.includes(r.name.trim().toLowerCase())).map((r) => r.id) }
 const usesChats = (dept: string) => /chat agent/i.test(dept)
 const waits = (dept: string) => /to be added|carry/i.test(dept)
 const lineOf = (r: DraftRow): Line => ({ id: r.id, period: '', dept: r.dept, amount: amountOf(r) ?? 0, note: r.note, chats: num(r.chats), rate: num(r.rate) })
@@ -54,9 +56,9 @@ export function NewPeriod({ data, act, prep, onDone }: { data: Admin; act: Act; 
   const { busy, error, run } = useBusy()
   const nameOf = (id: string) => data.roster.find((r) => r.id === id)?.name ?? 'Unknown'
   const last = useMemo(() => sortPeriods(data.lines.map((l) => l.period))[0] ?? '', [data.lines]), before = data.lines.filter((l) => l.period === last)
-  const lines = draft.rows.map(lineOf), total = net(lines), who = [...new Set(draft.rows.map((r) => r.id))]
+  const lines = draft.rows.map(lineOf), total = teamNet(lines), extra = groundNet(lines), who = [...new Set(draft.rows.map((r) => r.id))]
   const open = draft.rows.filter((r) => amountOf(r) === null)
-  const depts = [...new Set([...before.map((l) => l.dept).filter((d) => d && !waits(d)), 'Bonus', 'Deduction', ...draft.rows.map((r) => r.dept)])]
+  const depts = [...new Set([...before.map((l) => l.dept).filter((d) => d && !waits(d)), 'Bonus', 'Deduction', GROUND, ...draft.rows.map((r) => r.dept)])], hr = groundIds(data)
   const older = [...new Set(data.lines.map((l) => l.dept))].filter((d) => d && !depts.includes(d) && !waits(d)).sort()
   const exists = data.lines.some((l) => l.period.toUpperCase() === draft.period.trim().toUpperCase()), problem = exists ? `${draft.period} already has salaries. Write a new period.` : periodProblem(draft.period)
   const same = draft.rows.filter((r, i) => draft.rows.some((o, k) => k < i && o.id === r.id && o.dept === r.dept && o.amount === r.amount && o.note === r.note))
@@ -64,6 +66,7 @@ export function NewPeriod({ data, act, prep, onDone }: { data: Admin; act: Act; 
   const checks = [
     ...same.map((r) => `${nameOf(r.id)} has the same line in ${r.dept} twice.`),
     ...draft.rows.filter((r) => num(r.chats) !== null && num(r.rate) !== null && Math.abs(num(r.chats)! * num(r.rate)! - Math.abs(amountOf(r) ?? 0)) >= 1).map((r) => `${nameOf(r.id)}: ${r.chats} chats × ${r.rate} is ${money(num(r.chats)! * num(r.rate)!)}, but the amount is ${r.amount || 'empty'}.`),
+    ...hr.filter((id) => draft.rows.some((r) => r.id === id && isGround(r)) && draft.rows.some((r) => r.id === id && /constant/i.test(r.dept))).map((id) => `${nameOf(id)} is in ${GROUND} and in Constant Salaries, so the salary counts twice.`),
     ...who.filter((id) => !data.roster.find((r) => r.id === id)?.active).map((id) => `${nameOf(id)} is marked as no longer on the team.`),
     ...(who.length && missing.length ? [`No salary for ${people(missing.length)}: ${missing.join(', ')}.`] : []),
   ]
@@ -72,7 +75,7 @@ export function NewPeriod({ data, act, prep, onDone }: { data: Admin; act: Act; 
     <section className="tile sky plan">
       <div><Field label="Period">{(id) => <input id={id} value={draft.period} placeholder="DEC 2026-JAN 2027" onChange={(e) => setDraft({ ...draft, period: e.target.value })} />}</Field><Err text={draft.period || draft.rows.length ? problem : ''} />
         <p className="quiet" role="status">{!draft.rows.length ? 'Assistants cannot see it while you prepare it.' : state === 'saved' ? 'Saved. Only you can see it.' : state === 'saving' ? 'Saving' : 'Not saved. Check your internet, then change anything to try again.'}</p></div>
-      <div><p className="count">{money(total)}<small>EGP for {people(who.length)}</small></p>{last && total !== 0 && <p className="chip">{signed(total - net(before))} from {last}</p>}</div>
+      <div><p className="count">{money(total)}<small>EGP for {people(who.length)}</small></p>{last && total !== 0 && <p className="chip">{signed(total - teamNet(before))} from {last}</p>}{extra !== 0 && <p className="quiet">And {money(extra)} EGP for the on-ground team, by HR.</p>}</div>
     </section>
 
     <Tell data={data} act={act} period={draft.period.trim()} />
@@ -102,7 +105,8 @@ function DeptPay({ dept, draft, setDraft, data, before, last, nameOf }: { dept: 
   const [q, setQ] = useState('')
   const [noted, setNoted] = useState<number[]>([])
   const mine = draft.rows.map((r, i) => ({ r, i })).filter((x) => x.r.dept === dept), chats = usesChats(dept)
-  const old = before.filter((l) => l.dept === dept), wasHere = (id: string) => old.some((l) => l.id === id)
+  const hr = groundIds(data), ground = isGround({ dept })
+  const old = before.filter((l) => l.dept === dept && (ground || !hr.includes(l.id))), wasHere = (id: string) => old.some((l) => l.id === id) || (ground && hr.includes(id))
   const blank = (id: string): DraftRow => ({ id, dept, amount: '', note: '', chats: '', rate: chats ? mine.find((x) => x.r.rate)?.r.rate ?? '' : '' })
   const add = (rows: DraftRow[]) => setDraft((d) => ({ ...d, rows: [...d.rows, ...rows] }))
   const edit = (i: number, x: Partial<DraftRow>) => setDraft((d) => ({ ...d, rows: d.rows.map((r, k) => {
@@ -116,15 +120,16 @@ function DeptPay({ dept, draft, setDraft, data, before, last, nameOf }: { dept: 
   const again = back.flatMap((r) => old.filter((l) => l.id === r.id).map((l): DraftRow => ({ id: r.id, dept, amount: String(Math.abs(l.amount)), note: '', chats: '', rate: '' })))
   return <section className="full pay"><div className="head"><h2>{dept}</h2><b className="sum">{money(mine.reduce((s, x) => s + (amountOf(x.r) ?? 0), 0))} EGP</b></div>
     {isDeduction(dept) && <p className="quiet">Write the amount as a normal number. It is taken off the salary.</p>}
+    {ground && <p className="quiet">Write what HR told you for each person. They see it like any salary, and it stays out of your total.</p>}
     {mine.length > 0 && <ul className="pays">{mine.map(({ r, i }) => { const l = old.filter((x) => x.id === r.id), name = nameOf(r.id); return <li key={i} className={chats ? 'with-chats' : ''}>
       <Face name={name} /><span className="name">{name}{l.length > 0 && <small>{last}: {l.map((x) => money(x.amount)).join(' + ')}</small>}</span>
       {chats && <><input inputMode="numeric" aria-label={`Chats for ${name}`} placeholder="Chats" value={r.chats} onChange={(e) => edit(i, { chats: e.target.value })} /><input inputMode="decimal" aria-label={`EGP per chat for ${name}`} placeholder="Per chat" value={r.rate} onChange={(e) => edit(i, { rate: e.target.value })} /></>}
       <input className="amount" inputMode="decimal" aria-label={`Amount for ${name}`} placeholder="Amount" aria-invalid={r.amount !== '' && amountOf(r) === null} value={r.amount} onChange={(e) => edit(i, { amount: e.target.value })} />
       <span className="tools"><button className="icon" aria-label={`Note for ${name}`} title="Note, the assistant sees it" onClick={() => setNoted(noted.includes(i) ? noted.filter((n) => n !== i) : [...noted, i])}><MessageSquareText /></button><button className="icon" aria-label={`Another line for ${name}`} title="Another line, such as chats at a different rate" onClick={() => add([{ ...blank(r.id), rate: '' }])}><Plus /></button><button className="icon" aria-label={`Remove ${name}`} title="Remove" onClick={() => drop(i)}><X /></button></span>
       {(r.note || noted.includes(i)) && <input className="note" dir="auto" aria-label={`Note text for ${name}`} placeholder="Note, the assistant sees it" value={r.note} onChange={(e) => edit(i, { note: e.target.value })} />}</li> })}</ul>}
-    <div className="head"><h3>{mine.length ? 'Add more people' : 'Choose the assistants'}</h3><span className="acts">{back.length > 1 && <button className="link" onClick={() => add(back.map((r) => blank(r.id)))}>Everyone from {last}</button>}{again.length > 0 && !chats && !isDeduction(dept) && !/bonus/i.test(dept) && <button className="link" onClick={() => add(again)}>{last} people and amounts</button>}</span></div>
+    <div className="head"><h3>{mine.length ? 'Add more people' : 'Choose the assistants'}</h3><span className="acts">{back.length > 1 && <button className="link" onClick={() => add(back.map((r) => blank(r.id)))}>{ground ? 'The whole team' : `Everyone from ${last}`}</button>}{again.length > 0 && !chats && !isDeduction(dept) && !/bonus/i.test(dept) && <button className="link" onClick={() => add(again)}>{last} people and amounts</button>}</span></div>
     <input className="search" type="search" aria-label="Search assistants" placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} />
-    <div className="picks">{list.map((r) => <button key={r.id} className={wasHere(r.id) ? 'was' : ''} onClick={() => { add([blank(r.id)]); setQ('') }}><Face name={r.name} /><span>{r.name}{wasHere(r.id) && <small>In {last}</small>}</span><Plus /></button>)}</div>
+    <div className="picks">{list.map((r) => <button key={r.id} className={wasHere(r.id) ? 'was' : ''} onClick={() => { add([blank(r.id)]); setQ('') }}><Face name={r.name} /><span>{r.name}{wasHere(r.id) && <small>{ground ? 'Paid by HR' : `In ${last}`}</small>}</span><Plus /></button>)}</div>
     {!list.length && <p className="quiet">{q ? `No one else matches "${q}".` : 'Everyone is already added.'}</p>}
   </section>
 }
@@ -146,7 +151,7 @@ function ImportBox({ small, onGrids }: { small: boolean; onGrids: (g: Grid[], na
 const OUT = 'out', NEW = 'new'
 /** Shows what was read, asks only about names with no clear answer, and fills the new period. */
 function ImportDialog({ found, data, act, draft, setDraft, onClose }: { found: { grids: Grid[]; name: string }; data: Admin; act: Act; draft: Draft; setDraft: Dispatch<SetStateAction<Draft>>; onClose: () => void }) {
-  const depts = useMemo(() => [...new Set([...data.lines.map((l) => l.dept), 'Bonus', 'Deduction'])].filter(Boolean), [data.lines])
+  const depts = useMemo(() => [...new Set([...data.lines.map((l) => l.dept), 'Bonus', 'Deduction', GROUND])].filter(Boolean), [data.lines])
   const known = { ...data.sheetNames, ...draft.names }
   const all = useMemo(() => findBlocks(found.grids, depts, (s) => matchPerson(s, data.roster, known).id !== ''), [found])
   const periods = sortPeriods(all.flatMap((b) => b.rows.map((r) => r.period)))

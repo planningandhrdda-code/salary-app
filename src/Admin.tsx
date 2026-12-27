@@ -7,7 +7,7 @@ import { Exports } from './export.tsx'
 import { MyAccount } from './Account.tsx'
 import { Tell } from './Notify.tsx'
 import { usePush } from './push.ts'
-import { byDept, chatText, day, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum } from './logic.ts'
+import { byDept, chatText, day, groundNet, isGround, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum, teamNet } from './logic.ts'
 import { Payroll } from './Payroll.tsx'
 import { NewPeriod, useDraft } from './NewPeriod.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
@@ -77,9 +77,9 @@ function Overview(p: P & { go: (id: string) => void }) {
   const { all, got, wait } = useReceived(p)
   const cur = data.lines.filter((l) => l.period === period), pre = data.lines.filter((l) => l.period === prev)
   const depts = useMemo(() => byDept(data.lines.filter((l) => l.period === period)), [data, period]), before = byDept(pre)
-  const cells = useMemo(() => depts.map((d) => ({ key: d.dept, label: d.dept, value: d.total })), [depts])
+  const cells = useMemo(() => depts.filter((d) => !isGround(d)).map((d) => ({ key: d.dept, label: d.dept, value: d.total })), [depts])
   const gone = before.filter((b) => !depts.some((d) => d.dept === b.dept))
-  const total = net(cur), last = net(pre), kinds = (k: string) => sum(cur.filter((l) => kindOf(l) === k))
+  const total = teamNet(cur), last = teamNet(pre), extra = groundNet(cur), kinds = (k: string) => sum(cur.filter((l) => kindOf(l) === k))
   const max = Math.max(1, ...depts.map((d) => d.total)), isNow = period === data.current
   const ratings = data.ratings.filter((r) => r.period === period), open = data.complaints.filter((c) => c.status !== 'Resolved').length
   const missing = isNow && cur.length ? data.roster.filter((r) => r.active && !cur.some((l) => l.id === r.id)).map((r) => r.name) : []
@@ -93,10 +93,11 @@ function Overview(p: P & { go: (id: string) => void }) {
   return <div className="bento">
     <section className="tile azure hero">
       <div>
-        <p className="tag-line">Total for {all.length} people</p>
+        <p className="tag-line">Total for {new Set(cur.filter((l) => !isGround(l)).map((l) => l.id)).size} people</p>
         {cur.length ? <><p className="big">{money(total)}<small>EGP</small></p>
           {prev && pre.length > 0 && <p className="chip">{signed(total - last)} ({signed(Math.round(((total - last) / last) * 1000) / 10)}%) from {prev}</p>}</>
           : <><h2 className="mid">No salaries yet</h2><button className="btn dark" onClick={() => go('new-period')}><Plus /> New period</button></>}
+        {extra !== 0 && <p>And {money(extra)} EGP for the on-ground team, paid by HR and not in this total.</p>}
         {isNow && <p className="state"><i className={data.ready ? 'on' : ''} />{data.ready ? 'Assistants can see it' : 'Hidden from assistants'} {data.ready ? <Sure busy={busy} label="Hide" ask="Hide it from everyone?" onYes={hide} /> : null}</p>}
         <Err text={error} />
       </div>
@@ -116,11 +117,11 @@ function Overview(p: P & { go: (id: string) => void }) {
     {isNow && cur.length > 0 && (!data.ready || data.notices.some((n) => n.period === period && !n.old)) && <Tell data={data} act={act} period={period} />}
     {depts.length > 0 && <section className="wide"><h2>Departments</h2>
       <ul className="bars">{depts.map((d, i) => { const b = before.find((x) => x.dept === d.dept)?.total; return <li key={d.dept}><button aria-haspopup="dialog" onClick={() => setDept(d.dept)}>
-        <span>{d.dept}<small>{d.ids.size} {d.ids.size === 1 ? 'person' : 'people'}{prev && pre.length > 0 && (b === undefined ? ', new this period' : d.total === b ? ', same as before' : `, ${signed(d.total - b)}`)}</small></span><b>{money(d.total)}</b>
+        <span>{d.dept}<small>{d.ids.size} {d.ids.size === 1 ? 'person' : 'people'}{isGround(d) && ', by HR, not in the total'}{prev && pre.length > 0 && (b === undefined ? ', new this period' : d.total === b ? ', same as before' : `, ${signed(d.total - b)}`)}</small></span><b>{money(d.total)}</b>
         <i><em style={{ width: `${(Math.abs(d.total) / max) * 100}%`, background: d.total < 0 ? 'var(--red)' : STAINS[i % STAINS.length][0] }} /></i></button></li> })}</ul>
       {gone.length > 0 && <p className="gone"><span>Only in {prev}:</span>{gone.map((g) => <button key={g.dept} className="link" onClick={() => setDept(g.dept)}>{g.dept}, {money(g.total)}</button>)}</p>}</section>}
     <div className="aside">
-      <section className="tile ink"><h2>Month by month</h2><Columns rows={periods.map((x) => ({ key: x, n: net(data.lines.filter((l) => l.period === x)), on: x === period })).filter((x) => x.n).slice(0, 5).reverse()} /></section>
+      <section className="tile ink"><h2>Month by month</h2><Columns rows={periods.map((x) => ({ key: x, n: teamNet(data.lines.filter((l) => l.period === x)), on: x === period })).filter((x) => x.n).slice(0, 5).reverse()} /></section>
       {checks.length > 0 && <section className="tile soft"><h2>Worth checking</h2><ul className="checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul></section>}
       {ratings.some((r) => r.recs || r.feedback) && <section className="tile soft"><h2>What they said</h2><ul className="checks">{ratings.filter((r) => r.recs || r.feedback).slice(0, 4).map((r) => <li key={r.id}><b>{nameOf(r.id!)}</b><span dir="auto">{r.recs || r.feedback}</span></li>)}</ul></section>}
     </div>
@@ -209,7 +210,7 @@ function Salaries({ data, period, act, go, prev }: P & { go: (id: string) => voi
   const people = [...new Set(rows.map((l) => l.id))].map((id) => ({ id, name: rows.find((l) => l.id === id)!.name, lines: rows.filter((l) => l.id === id) })).sort((a, b) => a.name.localeCompare(b.name))
   const blank: Edit = { id: '', dept: '', amount: '', note: '', chats: '', rate: '' }
   return <section className="full">
-    <div className="tile ice meter"><p className="count">{money(net(cur))}<small>EGP in {cur.length} lines</small></p>
+    <div className="tile ice meter"><p className="count">{money(teamNet(cur))}<small>EGP{groundNet(cur) !== 0 && `, and ${money(groundNet(cur))} for the on-ground team by HR`}, in {cur.length} lines</small></p>
       <div className="acts"><button className="btn dark" onClick={() => go('new-period')}><Plus /> New period</button><button className="btn" onClick={() => setEdit(blank)}><Plus /> Add one line</button></div></div>
     {period === data.current && data.ready && <p className="info">Assistants can see this period now, so every change here shows to them at once.</p>}
     <div className="tools-row"><input className="search" type="search" aria-label="Search lines" placeholder="Search a name or department" value={q} onChange={(e) => setQ(e.target.value)} /><Exports data={data} period={period} prev={prev} /></div>

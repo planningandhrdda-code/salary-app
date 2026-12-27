@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf'
 import regular from './fonts/alexandria-regular.ttf?url'
 import bold from './fonts/alexandria-bold.ttf?url'
-import { byDept, chatText, day, inNet, kindOf, money, net, signed, sum, today, type Line } from './logic.ts'
+import { byDept, chatText, day, groundNet, inNet, isGround, kindOf, money, net, signed, sum, teamNet, today, type Line } from './logic.ts'
 
 // Real PDF pages, drawn line by line in millimetres on A4. Nothing here is printed from the screen.
 export type Paid = { id: string; name: string; lines: Line[]; total: number }
@@ -93,15 +93,15 @@ const details = (l: Line) => [chatText(l), kindOf(l) === 'carry' ? 'Paid in anot
 const stamp = () => `Daif Academy, confidential. All amounts in EGP. Made on ${day(today())}.`
 
 export async function salariesPdf(period: string, list: Paid[], older: { period: string; total: number } | null): Promise<Blob> {
-  const p = await Page.start(`Salaries ${period}`), all = list.flatMap((x) => x.lines), total = net(all), counted = inNet(all)
+  const p = await Page.start(`Salaries ${period}`), all = list.flatMap((x) => x.lines), total = teamNet(all), counted = inNet(all).filter((l) => !isGround(l)), extra = groundNet(all), paid = new Set(counted.map((l) => l.id)).size
   p.cover('Payroll report', period)
-  const facts = [['Net payroll', `${money(total)} EGP`], ['People paid', String(list.length)], ['Average salary', `${money(Math.round(total / Math.max(1, list.length)))} EGP`], ...(older ? [[`Change from ${older.period}`, `${signed(total - older.total)} EGP`]] : [])], w = (R - L) / facts.length
+  const facts = [['Net payroll', `${money(total)} EGP`], ['People paid', String(paid)], ['Average salary', `${money(Math.round(total / Math.max(1, paid)))} EGP`], ...(older ? [[`Change from ${older.period}`, `${signed(total - older.total)} EGP`]] : [])], w = (R - L) / facts.length
   facts.forEach(([k, v], i) => { const x = L + i * w + (i ? 5 : 0); if (i) p.doc.setDrawColor(HAIR).setLineWidth(.3).line(L + i * w, p.y - 3, L + i * w, p.y + 9); p.text(k, x, p.y, { size: 7.5, color: SOFT }); p.text(v, x, p.y + 7.5, { size: 13.5, bold: true }) })
   p.y += 22
 
   p.heading('By department')
   bar(p, [{ label: 'Department', x: L + 2 }, { label: 'People', x: 96, right: true }, { label: 'Share of the total', x: 106 }, { label: 'Amount (EGP)', x: R - 2, right: true }])
-  const depts = byDept(all), top = Math.max(1, ...depts.map((d) => d.total))
+  const depts = byDept(counted), top = Math.max(1, ...depts.map((d) => d.total))
   for (const d of depts) {
     const name = p.wrap(d.dept, 64, { size: 9 }), h = 7.2 + (name.length - 1) * 4.2
     if (p.y + h > BOTTOM) { p.doc.addPage(); p.y = 20 }
@@ -110,6 +110,8 @@ export async function salariesPdf(period: string, list: Paid[], older: { period:
     p.text(money(d.total), R - 2, p.y + 4.9, { bold: true, color: d.total < 0 ? RED : INK, align: 'right' }); p.y += h; p.line(p.y)
   }
   totalRow(p, 'Net payroll', money(total))
+
+  if (extra) { p.y += 7; p.text(`The on-ground team gets ${money(extra)} EGP more. HR decides it, so it is not in this total.`, L + 2, p.y, { size: 8.5, color: SOFT }) }
 
   const part = (k: string) => sum(counted.filter((l) => kindOf(l) === k)), sums: [string, number][] = [['Salaries and work paid', part('earning')], ['Bonuses', part('bonus')], ['Deductions', part('deduction')]]
   if (p.y + 42 > BOTTOM) { p.doc.addPage(); p.y = 10 }

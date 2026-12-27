@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Download, FileSpreadsheet, FileText } from 'lucide-react'
 import type { Admin, Mine } from './api.ts'
-import { net } from './logic.ts'
+import { net, teamNet } from './logic.ts'
 import type { Paid } from './report.ts'
 import { save } from './save.ts'
 import { Err, useBusy } from './ui.tsx'
@@ -22,7 +22,7 @@ export function Exports({ data, period, prev }: { data: Admin; period: string; p
   useReport()
   const list = paidIn(data.lines, period), title = `Salaries ${period}`
   const excel = () => run(() => save(new Blob([writeXlsx(period, [['Name', 'Final salary (EGP)'], ...list.map((p) => [p.name, p.total])])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${title}.xlsx`))
-  const pdf = () => run(async () => save(await (await report()).salariesPdf(period, list, prev ? { period: prev, total: net(data.lines.filter((l) => l.period === prev)) } : null), `${title}.pdf`))
+  const pdf = () => run(async () => save(await (await report()).salariesPdf(period, list, prev ? { period: prev, total: teamNet(data.lines.filter((l) => l.period === prev)) } : null), `${title}.pdf`))
   return <><p className="acts exports">
     <button className="round" disabled={!list.length || busy} onClick={excel} title="Names and final salaries"><FileSpreadsheet /> Excel</button>
     <button className="round" disabled={!list.length || busy} onClick={pdf} title="A report with every line of every salary"><FileText /> PDF</button>

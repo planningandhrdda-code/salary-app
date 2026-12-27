@@ -44,6 +44,8 @@ update salary.push_secret set url = 'https://<project>.supabase.co/functions/v1/
 select salary.push_call('{"keys":true}');
 ```
 
+"On-ground team" in New period is for the people whose pay HR decides (the names under "On-ground, paid by HR" on the Payroll page). They see their salary like everyone else, and it is shown apart from the academic team's totals.
+
 "Links and logins" is one table of everyone. "Show passwords" lists each assistant's password, read from `salary.passwords` only when it is pressed; the assistants are told this where they type one. The admin's own password is never stored that way. A password chosen before 27 December 2026 appears after that person's next sign-in. "Edit" changes a name, marks a person as Stopped (no sign-in, past salaries stay), makes a new password, or deletes. Deleting stops the sign-in and takes the name off the lists. Past salaries stay, and the person can be brought back.
 
 ## Manager login
