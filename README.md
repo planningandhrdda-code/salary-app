@@ -35,7 +35,7 @@ A period that already has salaries is refused. The period after `NOV-DEC 2026` i
 
 ## People
 
-"Links and logins" adds people, makes passwords and deletes people. Deleting stops the sign-in and takes the name off the lists. Past salaries stay, and the person can be brought back.
+"Links and logins" is one table of everyone. "Edit" changes a name, marks a person as Stopped (no sign-in, past salaries stay), makes a new password, or deletes. Deleting stops the sign-in and takes the name off the lists. Past salaries stay, and the person can be brought back.
 
 ## Manager login
 

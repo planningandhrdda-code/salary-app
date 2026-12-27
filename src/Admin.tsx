@@ -287,31 +287,45 @@ Open your link and sign in. It will ask you to choose your own username and pass
 /** The personal link, written out. It opens in a new tab, where nobody is signed in yet. */
 const LinkLine = ({ url }: { url: string }) => <p className="url"><a href={url} target="_blank" rel="noreferrer">{url.replace('https://', '')}</a><CopyButton text={url} label="Copy link" /></p>
 
+/** One plain table, laid out like the accounts page of Ask Nova Tracker: everything that changes a person is behind "Edit". */
 function Logins({ data, act }: P) {
   const [made, setMade] = useState<NewAccount | null>(null)
-  const [add, setAdd] = useState<{ id: string; name: string; active: boolean; old: boolean } | null>(null)
+  const [add, setAdd] = useState<{ id: string; name: string; active: boolean; old: Person | null } | null>(null)
   const [gone, setGone] = useState<Person | null>(null)
   const [q, setQ] = useState('')
+  const [show, setShow] = useState<'active' | 'stopped' | 'all'>('active')
   const { busy, error, run, setError } = useBusy()
-  const issue = (r: Person) => run(async () => { const v = await act('account_issue', { id: r.id }); setMade((v as Admin).newAccount ?? null) })
+  const issue = (r: Person) => run(async () => { const v = await act('account_issue', { id: r.id }); setAdd(null); setMade((v as Admin).newAccount ?? null) })
   const next = 'A' + String(Math.max(0, ...data.roster.map((r) => Number(r.id.slice(1)) || 0)) + 1).padStart(2, '0')
-  const state = (r: Person) => !r.active ? 'Stopped' : !r.hasPassword ? 'No password yet' : r.mustChange ? 'Waiting for first sign-in' : 'Working'
-  const people = data.roster.filter((r) => !r.deleted).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
-  const team = data.roster.filter((r) => r.active), deleted = data.roster.filter((r) => r.deleted)
-  return <section className="full"><div className="tile rose meter"><p className="count">{team.filter((r) => r.hasPassword && !r.mustChange).length}<small>of {team.length} signed in and chose a password</small></p>
-      <button className="btn dark" onClick={() => setAdd({ id: next, name: '', active: true, old: false })}><Plus /> New person</button></div>
-    <div className="head"><p>Each person opens their own link and signs in with their username and password. A new password stops the old one, and the link stays the same.</p><CopyButton text={people.filter((r) => r.active && r.key).map((r) => `${r.name}: ${personalLink(r.key!)}`).join('\n')} label="Copy all links" /></div>
-    <input className="search" type="search" aria-label="Search logins" placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} />{!add && !gone && <Err text={error} />}
-    <ul className="folk logins">{people.map((r) => <li key={r.id}><Face name={r.name} off={!r.active} /><span>{r.name}<small>{r.username ? `@${r.username}` : ''}{r.lastLogin && `, last here ${day(r.lastLogin)}`}</small></span><b className={state(r) === 'Working' ? 'tag ok' : r.active && r.hasPassword ? 'tag wait' : 'tag none'}>{state(r)}</b>
-      <span className="acts"><button className="icon" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setAdd({ id: r.id, name: r.name, active: r.active, old: true })}><Pencil /></button>{r.active && (r.hasPassword ? <Sure busy={busy} label="New password" ask="Stop the old password?" onYes={() => issue(r)} /> : <button className="link" disabled={busy} onClick={() => issue(r)}>Make password</button>)}<button className="icon" aria-label={`Delete ${r.name}`} title="Delete" onClick={() => setGone(r)}><Trash2 /></button></span>{r.active && r.key && <LinkLine url={personalLink(r.key)} />}</li>)}</ul>
+  const all = data.roster.filter((r) => !r.deleted).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name))
+  const word = q.trim().toLowerCase()
+  const people = all.filter((r) => (show === 'all' || r.active === (show === 'active')) && `${r.name} ${r.username ?? ''}`.toLowerCase().includes(word))
+  const team = all.filter((r) => r.active), stopped = all.length - team.length, deleted = data.roster.filter((r) => r.deleted)
+  const edit = (r: Person) => setAdd({ id: r.id, name: r.name, active: r.active, old: r }), close = () => { setAdd(null); setError('') }
+  return <section className="full">
+    <p>{team.length} active, {team.filter((r) => r.hasPassword && !r.mustChange).length} of them signed in and chose their own password.{stopped > 0 && ` ${stopped} stopped.`}</p>
+    <div className="tools-row"><input className="search" type="search" aria-label="Search logins" placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} />
+      <select className="period" aria-label="Who to show" value={show} onChange={(e) => setShow(e.target.value as typeof show)}><option value="active">Active only</option><option value="stopped">Stopped only</option><option value="all">Everyone</option></select>
+      <button className="btn" onClick={() => setAdd({ id: next, name: '', active: true, old: null })}><Plus /> New person</button></div>
+    {people.length ? <table className="accounts"><thead><tr><th>Name</th><th>Username</th><th>Password</th><th>Status</th><th>Last sign-in</th><th><span className="unseen">Actions</span></th></tr></thead>
+      <tbody>{people.map((r) => <tr key={r.id} className={r.active ? '' : 'off'}><th scope="row">{r.name}</th><td data-label="Username">{r.username ?? 'None'}</td>
+        <td data-label="Password">{!r.hasPassword ? 'None yet' : r.mustChange ? 'Temporary' : 'Their own'}</td>
+        <td className="is"><b className={r.active ? 'tag ok' : 'tag none'}>{r.active ? 'Active' : 'Stopped'}</b></td>
+        <td data-label="Last sign-in">{r.lastLogin ? day(r.lastLogin) : 'Never'}</td>
+        <td className="do">{r.active && r.key && <CopyButton text={personalLink(r.key)} label="Copy link" />}<button className="btn small" aria-label={`Edit ${r.name}`} onClick={() => edit(r)}><Pencil /> Edit</button></td></tr>)}</tbody></table>
+      : <p>{word ? 'Nobody here has this name.' : 'Nobody is stopped.'}</p>}
     {deleted.length > 0 && <details><summary>Deleted people ({deleted.length})</summary><ul className="plain ruled">{deleted.map((r) => <li key={r.id}><span>{r.name}</span><button className="link" disabled={busy} onClick={() => run(() => act('assistant_restore', { id: r.id }))}>Bring back</button></li>)}</ul></details>}
+    {!add && !gone && <Err text={error} />}
     {gone && <Dialog title={`Delete ${gone.name}?`} onClose={() => { setGone(null); setError('') }}><p>{gone.name} can no longer sign in, the personal link stops, and the name leaves your lists.</p><p>{((n) => n ? `The salaries already paid (${n} ${n === 1 ? 'month' : 'months'}) stay in the past months, so the totals do not change.` : 'There are no salaries under this name.')(new Set(data.lines.filter((l) => l.id === gone.id).map((l) => l.period)).size)} You can bring {gone.name.split(' ')[0]} back from "Deleted people".</p>
       <Err text={error} /><p className="acts"><button className="btn danger" disabled={busy} onClick={() => run(async () => { await act('assistant_delete', { id: gone.id }); setGone(null) })}><Trash2 /> Delete</button><button className="link" onClick={() => setGone(null)}>Keep</button></p></Dialog>}
     {made && <Dialog title={`Login for ${made.name}`} onClose={() => setMade(null)}><p>Send this to {made.name.split(' ')[0]} in a private message. The password is shown only now.</p><pre className="copy">{slackText(made)}</pre><CopyButton className="btn" text={slackText(made)} label="Copy message" /></Dialog>}
-    {add && <Dialog title={add.old ? 'Edit person' : 'New person'} onClose={() => { setAdd(null); setError('') }}><form onSubmit={(e) => { e.preventDefault(); run(async () => { const twin = data.roster.find((r) => r.id !== add.id && r.name.trim().toLowerCase() === add.name.trim().toLowerCase()); if (twin && (!add.old || add.active)) throw new Error(twin.deleted ? `${twin.name} was deleted. Bring them back from the end of the list.` : 'Someone already has this name. Add the family name.'); await act('assistant_save', { id: add.id, name: add.name, active: add.active }); setAdd(null) }) }}>
+    {add && <Dialog title={add.old ? `Edit ${add.old.name}` : 'New person'} onClose={close}><form onSubmit={(e) => { e.preventDefault(); run(async () => { const twin = data.roster.find((r) => r.id !== add.id && r.name.trim().toLowerCase() === add.name.trim().toLowerCase()); if (twin && (!add.old || add.active)) throw new Error(twin.deleted ? `${twin.name} was deleted. Bring them back from the end of the list.` : 'Someone already has this name. Add the family name.'); await act('assistant_save', { id: add.id, name: add.name, active: add.active }); setAdd(null) }) }}>
       <Field label="Name">{(id) => <input id={id} value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} />}</Field>
-      {add.old && <label className="check"><input type="checkbox" checked={add.active} onChange={(e) => setAdd({ ...add, active: e.target.checked })} /> Still on the team and can sign in</label>}
-      <Err text={error} /><button className="btn" disabled={busy || !add.name.trim()}>Save</button></form></Dialog>}
+      {add.old && <Field label="Status" hint="Stopped: they cannot sign in, and all their past salaries stay.">{(id) => <select id={id} value={add.active ? 'active' : 'stopped'} onChange={(e) => setAdd({ ...add, active: e.target.value === 'active' })}><option value="active">Active</option><option value="stopped">Stopped</option></select>}</Field>}
+      <Err text={error} /><button className="btn" disabled={busy || !add.name.trim()}>Save</button></form>
+      {add.old && <div className="more">{add.old.active && add.old.key && <div><p><b>Personal link</b></p><LinkLine url={personalLink(add.old.key)} /></div>}{add.old.active && <div><p><b>Password</b><small>{add.old.hasPassword ? 'Makes a new temporary one and stops the old one. The link stays the same.' : 'Makes the first one, with a message ready to send.'}</small></p>
+        {add.old.hasPassword ? <Sure busy={busy} label="New password" ask="Stop the old password?" onYes={() => issue(add.old!)} /> : <button className="link" disabled={busy} onClick={() => issue(add.old!)}>Make password</button>}</div>}
+        <div><p><b>Delete</b><small>Only for a name added by mistake. For someone who left, choose Stopped.</small></p><button className="link" onClick={() => { const r = add.old!; close(); setGone(r) }}>Delete</button></div></div>}</Dialog>}
   </section>
 }
 
