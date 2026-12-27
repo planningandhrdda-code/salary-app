@@ -85,7 +85,7 @@ export type Who = { id: string; name: string; active: boolean }
 /** id is set only when there is one clear answer. Otherwise likely holds the people to offer first. */
 export function matchPerson(raw: string, roster: Who[], known: Record<string, string> = {}): { id: string; likely: string[] } {
   const name = plainName(raw), words = (s: string) => s.split(' ').filter((w) => w.length > 1)
-  if (known[name] && roster.some((r) => r.id === known[name])) return { id: known[name], likely: [known[name]] }
+  if (known[name] && roster.some((r) => r.active && r.id === known[name])) return { id: known[name], likely: [known[name]] }
   const mine = words(name)
   if (!mine.length) return { id: '', likely: [] }
   const same = roster.filter((r) => plainName(r.name) === name)

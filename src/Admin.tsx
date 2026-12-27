@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CalendarPlus, ChartPie, Check, HandCoins, KeyRound, MessageCircleWarning, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Settings as Gear, Star, Users } from 'lucide-react'
+import { CalendarPlus, ChartPie, Check, HandCoins, KeyRound, MessageCircleWarning, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Settings as Gear, Star, Trash2, Users } from 'lucide-react'
 import { personalLink, type Act, type Admin, type NewAccount, type Person, type View } from './api.ts'
 import { Columns } from './Columns.tsx'
 import { Lens, STAINS } from './Lens.tsx'
@@ -286,21 +286,25 @@ const LinkLine = ({ url }: { url: string }) => <p className="url"><a href={url} 
 function Logins({ data, act }: P) {
   const [made, setMade] = useState<NewAccount | null>(null)
   const [add, setAdd] = useState<{ id: string; name: string; active: boolean; old: boolean } | null>(null)
+  const [gone, setGone] = useState<Person | null>(null)
   const [q, setQ] = useState('')
-  const { busy, error, run } = useBusy()
+  const { busy, error, run, setError } = useBusy()
   const issue = (r: Person) => run(async () => { const v = await act('account_issue', { id: r.id }); setMade((v as Admin).newAccount ?? null) })
   const next = 'A' + String(Math.max(0, ...data.roster.map((r) => Number(r.id.slice(1)) || 0)) + 1).padStart(2, '0')
   const state = (r: Person) => !r.active ? 'Stopped' : !r.hasPassword ? 'No password yet' : r.mustChange ? 'Waiting for first sign-in' : 'Working'
-  const people = [...data.roster].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
-  const team = data.roster.filter((r) => r.active)
+  const people = data.roster.filter((r) => !r.deleted).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const team = data.roster.filter((r) => r.active), deleted = data.roster.filter((r) => r.deleted)
   return <section className="full"><div className="tile coral meter"><p className="count">{team.filter((r) => r.hasPassword && !r.mustChange).length}<small>of {team.length} signed in and chose a password</small></p>
       <button className="btn dark" onClick={() => setAdd({ id: next, name: '', active: true, old: false })}><Plus /> New person</button></div>
     <div className="head"><p>Each person opens their own link and signs in with their username and password. A new password stops the old one, and the link stays the same.</p><CopyButton text={people.filter((r) => r.active && r.key).map((r) => `${r.name}: ${personalLink(r.key!)}`).join('\n')} label="Copy all links" /></div>
-    <input className="search" type="search" aria-label="Search logins" placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} /><Err text={error} />
+    <input className="search" type="search" aria-label="Search logins" placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} />{!add && !gone && <Err text={error} />}
     <ul className="folk logins">{people.map((r) => <li key={r.id}><Face name={r.name} off={!r.active} /><span>{r.name}<small>{r.username ? `@${r.username}` : ''}{r.lastLogin && `, last here ${day(r.lastLogin)}`}</small></span><b className={state(r) === 'Working' ? 'tag ok' : r.active && r.hasPassword ? 'tag wait' : 'tag none'}>{state(r)}</b>
-      <span className="acts"><button className="icon" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setAdd({ id: r.id, name: r.name, active: r.active, old: true })}><Pencil /></button>{r.active && (r.hasPassword ? <Sure busy={busy} label="New password" ask="Stop the old password?" onYes={() => issue(r)} /> : <button className="link" disabled={busy} onClick={() => issue(r)}>Make password</button>)}</span>{r.active && r.key && <LinkLine url={personalLink(r.key)} />}</li>)}</ul>
+      <span className="acts"><button className="icon" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setAdd({ id: r.id, name: r.name, active: r.active, old: true })}><Pencil /></button>{r.active && (r.hasPassword ? <Sure busy={busy} label="New password" ask="Stop the old password?" onYes={() => issue(r)} /> : <button className="link" disabled={busy} onClick={() => issue(r)}>Make password</button>)}<button className="icon" aria-label={`Delete ${r.name}`} title="Delete" onClick={() => setGone(r)}><Trash2 /></button></span>{r.active && r.key && <LinkLine url={personalLink(r.key)} />}</li>)}</ul>
+    {deleted.length > 0 && <details><summary>Deleted people ({deleted.length})</summary><ul className="plain ruled">{deleted.map((r) => <li key={r.id}><span>{r.name}</span><button className="link" disabled={busy} onClick={() => run(() => act('assistant_restore', { id: r.id }))}>Bring back</button></li>)}</ul></details>}
+    {gone && <Dialog title={`Delete ${gone.name}?`} onClose={() => { setGone(null); setError('') }}><p>{gone.name} can no longer sign in, the personal link stops, and the name leaves your lists.</p><p>{((n) => n ? `The salaries already paid (${n} ${n === 1 ? 'month' : 'months'}) stay in the past months, so the totals do not change.` : 'There are no salaries under this name.')(new Set(data.lines.filter((l) => l.id === gone.id).map((l) => l.period)).size)} You can bring {gone.name.split(' ')[0]} back from "Deleted people".</p>
+      <Err text={error} /><p className="acts"><button className="btn danger" disabled={busy} onClick={() => run(async () => { await act('assistant_delete', { id: gone.id }); setGone(null) })}><Trash2 /> Delete</button><button className="link" onClick={() => setGone(null)}>Keep</button></p></Dialog>}
     {made && <Dialog title={`Login for ${made.name}`} onClose={() => setMade(null)}><p>Send this to {made.name.split(' ')[0]} in a private message. The password is shown only now.</p><pre className="copy">{slackText(made)}</pre><CopyButton className="btn" text={slackText(made)} label="Copy message" /></Dialog>}
-    {add && <Dialog title={add.old ? 'Edit person' : 'New person'} onClose={() => setAdd(null)}><form onSubmit={(e) => { e.preventDefault(); run(async () => { if (!add.old && data.roster.some((r) => r.name.trim().toLowerCase() === add.name.trim().toLowerCase())) throw new Error('Someone already has this name. Add the family name.'); await act('assistant_save', { id: add.id, name: add.name, active: add.active }); setAdd(null) }) }}>
+    {add && <Dialog title={add.old ? 'Edit person' : 'New person'} onClose={() => { setAdd(null); setError('') }}><form onSubmit={(e) => { e.preventDefault(); run(async () => { const twin = data.roster.find((r) => r.id !== add.id && r.name.trim().toLowerCase() === add.name.trim().toLowerCase()); if (twin && (!add.old || add.active)) throw new Error(twin.deleted ? `${twin.name} was deleted. Bring them back from the end of the list.` : 'Someone already has this name. Add the family name.'); await act('assistant_save', { id: add.id, name: add.name, active: add.active }); setAdd(null) }) }}>
       <Field label="Name">{(id) => <input id={id} value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} />}</Field>
       {add.old && <label className="check"><input type="checkbox" checked={add.active} onChange={(e) => setAdd({ ...add, active: e.target.checked })} /> Still on the team and can sign in</label>}
       <Err text={error} /><button className="btn" disabled={busy || !add.name.trim()}>Save</button></form></Dialog>}

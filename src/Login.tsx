@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { call, setToken, type MustChange, type View } from './api.ts'
-import { Lens } from './Lens.tsx'
+import { CrowdEnd, CrowdStart, useEyes } from './Crowd.tsx'
 import { Err, Field, useBusy } from './ui.tsx'
-
-const DEMO = [['Chats', 9], ['Tasks', 5], ['Bonus', 2.4], ['Supervision', 4], ['Uber', 0.8], ['Extra', 1.6]].map(([k, v]) => ({ key: String(k), label: String(k), value: Number(v) }))
 
 export function Password({ id, value, onChange, autoComplete }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string }) {
   const [show, setShow] = useState(false)
@@ -12,8 +10,10 @@ export function Password({ id, value, onChange, autoComplete }: { id: string; va
     <button type="button" className="icon" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <EyeOff /> : <Eye />}</button></div>
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="gate"><div className="gate-art"><Lens cells={DEMO} label="Parts of a salary" /></div><section className="gate-form"><img src="./logo.png" alt="Daif Academy" className="logo" />{children}</section></main>
+function Gate({ children }: { children: React.ReactNode }) {
+  const page = useRef<HTMLElement>(null)
+  useEyes(page)
+  return <main className="gate" ref={page}><CrowdStart /><section className="gate-form"><img src="./logo.png" alt="Daif Academy" className="logo" />{children}</section><CrowdEnd /></main>
 }
 
 export function Login({ linkKey, notice, onDone }: { linkKey: string | null; notice: string; onDone: (v: View, password: string) => void }) {
@@ -36,7 +36,7 @@ export function Login({ linkKey, notice, onDone }: { linkKey: string | null; not
     })
   }
   return (
-    <Shell>
+    <Gate>
       <h1>{who ? `Hello, ${who.name.split(' ')[0]}` : 'Your salary, up close'}</h1>
       <p>{who?.first ? 'Use the username and password from your Slack message. You choose your own right after.' : 'Sign in to see every part of your salary.'}</p>
       {notice && <p className="info" role="status">{notice}</p>}
@@ -45,10 +45,10 @@ export function Login({ linkKey, notice, onDone }: { linkKey: string | null; not
         <Field label="Username">{(id) => <input id={id} value={username} autoComplete="username" autoCapitalize="none" spellCheck={false} onChange={(e) => setUsername(e.target.value)} />}</Field>
         <Field label="Password">{(id) => <Password id={id} value={password} onChange={setPassword} autoComplete="current-password" />}</Field>
         <Err text={error} />
-        <button className="btn" disabled={busy || !username || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button className="btn dark" disabled={busy || !username || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
       <p className="quiet">Forgot them? Ask Dr Khaled on Slack for new ones.</p>
-    </Shell>
+    </Gate>
   )
 }
 
@@ -80,11 +80,11 @@ export function AccountForm({ username: old, current: known, onSaved, button }: 
 
 export function FirstTime({ who, password, onSaved, onLeave }: { who: MustChange; password: string; onSaved: (v: View) => void; onLeave: () => void }) {
   return (
-    <Shell>
+    <Gate>
       <h1>Make it yours, {who.name.split(' ')[0]}</h1>
       <p>Choose a username and a password that only you know. The ones from Slack stop working after this.</p>
       <AccountForm username={who.username} current={password || undefined} onSaved={onSaved} button="Save and see my salary" />
       <p className="quiet"><button className="link" onClick={onLeave}>Sign out</button></p>
-    </Shell>
+    </Gate>
   )
 }

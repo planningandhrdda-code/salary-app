@@ -27,6 +27,10 @@ Everything is in "New period". What you prepare there is saved as you type, and 
 
 A period that already has salaries is refused. The period after `NOV-DEC 2026` is written `DEC 2026-JAN 2027`, with both years.
 
+## People
+
+"Links and logins" adds people, makes passwords and deletes people. Deleting stops the sign-in and takes the name off the lists. Past salaries stay, and the person can be brought back.
+
 ## Manager login
 
 It is made in the Supabase SQL editor. The result shows a temporary password once:

@@ -8,7 +8,7 @@ export type Mine = {
   role: 'assistant'; mustChange?: undefined; id: string; name: string; username: string; current: string; ready: boolean; top: string[]
   lines: Line[]; receipts: Receipt[]; ratings: Rating[]; messages: { period: string; text: string }[]; complaints: Complaint[]
 }
-export type Person = { id: string; name: string; active: boolean; username: string | null; mustChange: boolean | null; hasPassword: boolean | null; key: string | null; lastLogin: string | null }
+export type Person = { id: string; name: string; active: boolean; deleted: boolean; username: string | null; mustChange: boolean | null; hasPassword: boolean | null; key: string | null; lastLogin: string | null }
 export type Note = { no: number; at: string; period: string; id: string; note: string; fixPeriod: string; status: string }
 export type NewAccount = { id: string; name: string; username: string; password: string; key: string }
 export type Admin = {
