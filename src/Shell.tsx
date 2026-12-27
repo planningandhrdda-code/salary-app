@@ -3,12 +3,14 @@ import { KeyRound, LogOut, Menu, X, type LucideIcon } from 'lucide-react'
 
 export type Section = { id: string; label: string; icon: LucideIcon; hue: string; badge?: number }
 
+const toTop = () => { document.querySelector('.shell > main')?.scrollTo(0, 0) }
+
 /** The open section lives in the address, so Refresh and Back work. */
 export function useSection(list: Section[]) {
   const read = () => list.find((s) => location.hash === `#/${s.id}`)?.id ?? list[0].id
   const [id, setId] = useState(read)
   useEffect(() => {
-    const f = () => { setId(read()); scrollTo(0, 0) }
+    const f = () => { setId(read()); toTop() }
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
@@ -17,7 +19,7 @@ export function useSection(list: Section[]) {
 
 export function Shell({ list, at, go, name, role, onAccount, signOut, children }: { list: Section[]; at: string; go: (id: string) => void; name: string; role: string; onAccount: () => void; signOut: () => void; children: ReactNode }) {
   const drawer = useRef<HTMLDialogElement>(null) // the same menu, slid in from the side on a phone
-  useEffect(() => { scrollTo(0, 0) }, []) // the sign-in page may have been scrolled down
+  useEffect(() => { scrollTo(0, 0) }, []) // the sign-in page is longer than a phone and may have been scrolled
   const shut = () => drawer.current?.close()
   const open = list.some((s) => s.badge)
   const menu = <>
