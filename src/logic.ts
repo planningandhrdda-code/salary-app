@@ -33,7 +33,9 @@ export function periodProblem(p: string): string {
 export const sum = (ls: { amount: number }[]) => Math.round(ls.reduce((s, l) => s + Number(l.amount), 0) * 100) / 100
 export const inNet = (ls: Line[]) => ls.filter((l) => kindOf(l) !== 'carry')
 export const net = (ls: Line[]) => sum(inNet(ls))
-export const money = (n: number) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })
+export const money = (n: number) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }).replace('-', '−')
+/** 18,450 becomes 18.5k, for places where the full number does not fit. */
+export const short = (n: number) => (Math.abs(n) < 1000 ? money(n) : money(Math.round(n / 100) / 10) + 'k')
 export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n))
 
 export function chatText(l: Line): string {
@@ -62,8 +64,9 @@ const num = (s: string) => {
   return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null
 }
 
-/** Rows copied from a sheet: ID, Name, Period, Department / Task, Amount, Note, Chats, Chat Rate. */
-export function parsePaste(text: string, roster: { id: string; name: string }[]): ImportResult {
+/** Rows copied from a sheet: ID, Name, Period, Department / Task, Amount, Note, Chats, Chat Rate.
+ * The ID may be blank: then the name has to be exactly one active person. */
+export function parsePaste(text: string, roster: { id: string; name: string; active?: boolean }[]): ImportResult {
   const out: ImportResult = { rows: [], periods: [], errors: [], warnings: [] }
   const names = new Map(roster.map((r) => [r.id, r.name]))
   const seen = new Set<string>()
@@ -73,15 +76,16 @@ export function parsePaste(text: string, roster: { id: string; name: string }[])
     if (c[0].toLowerCase() === 'id') return
     const at = `Row ${i + 1}`
     const [idRaw, name = '', period = '', dept = '', amountRaw = '', note = '', chats = '', rate = ''] = c
-    const id = idRaw.toUpperCase()
+    const same = idRaw ? [] : roster.filter((r) => r.active !== false && r.name.trim().toLowerCase() === name.toLowerCase())
+    const id = same.length === 1 ? same[0].id : idRaw.toUpperCase()
     const amount = num(amountRaw)
     if (c.length < 5) return out.errors.push(`${at}: needs at least ID, Name, Period, Department and Amount.`)
-    if (!names.has(id)) return out.errors.push(`${at}: ${id || 'blank ID'} (${name || 'no name'}) is not in People.`)
+    if (!names.has(id)) return out.errors.push(`${at}: ${name || id || 'a row with no name'} is not in Logins. Add the person there first.`)
     if (amount === null) return out.errors.push(`${at}: the amount "${amountRaw}" is not a number.`)
     if (!dept) return out.errors.push(`${at}: the department is blank.`)
     if ((chats && num(chats) === null) || (rate && num(rate) === null)) return out.errors.push(`${at}: chats and chat rate must be numbers.`)
     if (/deduct/i.test(dept) && amount > 0) return out.errors.push(`${at}: a deduction must be negative, like -${amountRaw}.`)
-    if (names.get(id) !== name) out.warnings.push(`${at}: ${id} is ${names.get(id)} in People, but the row says ${name || 'nothing'}.`)
+    if (names.get(id) !== name) out.warnings.push(`${at}: the code belongs to ${names.get(id)}, but the row says ${name || 'nothing'}.`)
     if (chats && rate && Math.abs(num(chats)! * num(rate)! - amount) >= 1) out.warnings.push(`${at}: ${chats} × ${rate} is not ${amountRaw}.`)
     const key = [id, period, dept, amount, note].join('|')
     if (seen.has(key)) out.warnings.push(`${at}: the same line for ${names.get(id)} is there twice.`)
@@ -99,7 +103,7 @@ export function pack(values: number[]): { x: number; y: number; r: number }[] {
   const big = order[0]?.r ?? 1
   const done: { i: number; x: number; y: number; r: number }[] = []
   for (const o of order) {
-    const r = Math.max(o.r, big * 0.2)
+    const r = Math.max(o.r, big * 0.32) // the smallest cells stay big enough to read and tap
     if (!done.length) { done.push({ i: o.i, x: 0, y: 0, r }); continue }
     let best: { x: number; y: number; d: number } | null = null
     const gap = big * 0.05

@@ -13,7 +13,7 @@ export function Password({ id, value, onChange, autoComplete }: { id: string; va
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="gate"><div className="gate-art"><Lens cells={DEMO} format={() => ''} /></div><section className="gate-form"><img src="./logo.png" alt="Daif Academy" className="logo" />{children}</section></main>
+  return <main className="gate"><div className="gate-art"><Lens cells={DEMO} label="Parts of a salary" /></div><section className="gate-form"><img src="./logo.png" alt="Daif Academy" className="logo" />{children}</section></main>
 }
 
 export function Login({ linkKey, notice, onDone }: { linkKey: string | null; notice: string; onDone: (v: View, password: string) => void }) {

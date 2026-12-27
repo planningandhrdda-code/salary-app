@@ -20,7 +20,7 @@ npm run build
 ## Monthly salaries
 
 1. Settings: set the new period as current and leave it hidden. Write the year on both sides when it crosses a year, such as `DEC 2026-JAN 2027`.
-2. Salaries: "Add a whole period" and paste the approved rows. Columns: ID, Name, Period, Department / Task, Amount, Note, Chats, Chat Rate. Deductions are negative. A period that already has lines is refused.
+2. Salaries: "Add a whole period" and paste the approved rows. Columns: ID (or leave it blank and write the exact name), Name, Period, Department / Task, Amount, Note, Chats, Chat Rate. Deductions are negative. A period that already has lines is refused.
 3. Overview: compare the total and read "Worth checking", then press "Show to assistants".
 
 ## Manager login

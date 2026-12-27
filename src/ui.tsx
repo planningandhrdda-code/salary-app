@@ -20,9 +20,10 @@ export const Err = ({ text }: { text: string }) => (text ? <p className="err" ro
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const outside = useRef(false) // a text selection that ends outside must not close the box and lose what was typed
   useEffect(() => { ref.current?.showModal() }, [])
   return (
-    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close() }}>
+    <dialog ref={ref} onClose={onClose} onPointerDown={(e) => { outside.current = e.target === ref.current }} onClick={(e) => { if (e.target === ref.current && outside.current) ref.current?.close() }}>
       <div className="dialog">
         <header><h2>{title}</h2><button className="icon" aria-label="Close" onClick={() => ref.current?.close()}><X /></button></header>
         {children}
@@ -47,4 +48,16 @@ export function Stars({ value, onChange }: { value: number; onChange?: (n: numbe
       })}
     </span>
   )
+}
+
+const HUES = ['orange', 'pink', 'teal', 'violet', 'yellow', 'blue', 'coral', 'green']
+/** The same name always gets the same colour. */
+export function Face({ name, off }: { name: string; off?: boolean }) {
+  const w = name.trim().split(/\s+/), hue = HUES[[...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % HUES.length]
+  return <span className={`face ${off ? 'off' : hue}`} aria-hidden="true">{(w[0]?.[0] ?? '').toUpperCase()}{(w.length > 1 ? w[w.length - 1][0] : '').toUpperCase()}</span>
+}
+
+export function Periods({ list, value, onPick }: { list: string[]; value: string; onPick: (p: string) => void }) {
+  if (list.length < 2) return <p className="period">{value}</p>
+  return <select className="period" aria-label="Salary period" value={value} onChange={(e) => onPick(e.target.value)}>{list.map((p) => <option key={p}>{p}</option>)}</select>
 }

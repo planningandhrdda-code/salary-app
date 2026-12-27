@@ -11,10 +11,10 @@ const keyFromUrl = () => location.hash.match(/^#\/me\/([0-9a-f]{32})$/)?.[1] ?? 
 
 function App() {
   const [view, setView] = useState<View | null>(null)
-  const [loading, setLoading] = useState(hasSession())
+  const [linkKey, setLinkKey] = useState(keyFromUrl())
+  const [loading, setLoading] = useState(hasSession() && !linkKey)
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState('')
-  const [linkKey, setLinkKey] = useState(keyFromUrl())
 
   const leave = useCallback((why = '') => { setToken(''); setPassword(''); setView(null); setNotice(why) }, [])
   const act: Act = useCallback(async (action, data) => {
@@ -25,15 +25,18 @@ function App() {
   }, [leave])
 
   useEffect(() => {
-    if (hasSession()) act('open').catch(() => {}).finally(() => setLoading(false))
-    const f = () => setLinkKey(keyFromUrl())
+    // A personal link always opens its own sign-in, even when someone else is signed in on this tab.
+    if (hasSession() && !keyFromUrl()) act('open').catch(() => {}).finally(() => setLoading(false))
+    const f = () => { const k = keyFromUrl(); setLinkKey(k); if (k) leave() }
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
-  }, [act])
+  }, [act, leave])
 
-  const signOut = () => { call('logout').catch(() => {}); leave() }
+  // Once signed in, the link leaves the address bar, so Refresh opens the app again.
+  const enter = (v: View) => { if (keyFromUrl()) { history.replaceState(null, '', location.pathname); setLinkKey(null) } setNotice(''); setView(v) }
+  const signOut = () => { call('logout').catch(() => {}); history.replaceState(null, '', location.pathname); leave() }
   if (loading) return <p className="loading" role="status">Opening your salary…</p>
-  if (!view) return <Login key={linkKey ?? ''} linkKey={linkKey} notice={notice} onDone={(v, p) => { setPassword(p); setNotice(''); setView(v) }} />
+  if (!view) return <Login key={linkKey ?? ''} linkKey={linkKey} notice={notice} onDone={(v, p) => { setPassword(p); enter(v) }} />
   if (view.mustChange) return <FirstTime who={view} password={password} onSaved={(v) => { setPassword(''); setView(v) }} onLeave={signOut} />
   return view.role === 'admin' ? <AdminPage data={view} act={act} setView={setView} signOut={signOut} /> : <AssistantPage data={view} act={act} setView={setView} signOut={signOut} />
 }
