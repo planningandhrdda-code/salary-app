@@ -10,11 +10,11 @@ import { Shell, useSection, type Section } from './Shell.tsx'
 import { CopyButton, Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
 
 const SECTIONS: Section[] = [
-  { id: 'overview', label: 'Overview', icon: ChartPie, hue: 'peri' }, { id: 'new-period', label: 'New period', icon: CalendarPlus, hue: 'rainbow' },
+  { id: 'overview', label: 'Overview', icon: ChartPie, hue: 'azure' }, { id: 'new-period', label: 'New period', icon: CalendarPlus, hue: 'rainbow' },
   { id: 'received', label: 'Received', icon: HandCoins, hue: 'aqua' },
-  { id: 'people', label: 'People', icon: Users, hue: 'sky' }, { id: 'salaries', label: 'Salaries', icon: ReceiptText, hue: 'lilac' },
+  { id: 'people', label: 'People', icon: Users, hue: 'sky' }, { id: 'salaries', label: 'Salaries', icon: ReceiptText, hue: 'ice' },
   { id: 'reports', label: 'Reports', icon: MessageCircleWarning, hue: 'blush' }, { id: 'ratings', label: 'Ratings', icon: Star, hue: 'mist' },
-  { id: 'notes', label: 'Notes', icon: NotebookPen, hue: 'mint' }, { id: 'logins', label: 'Links and logins', icon: KeyRound, hue: 'mauve' },
+  { id: 'notes', label: 'Notes', icon: NotebookPen, hue: 'mint' }, { id: 'logins', label: 'Links and logins', icon: KeyRound, hue: 'rose' },
   { id: 'settings', label: 'Settings', icon: Gear, hue: 'grey' }]
 const BY_PERIOD = ['overview', 'received', 'people', 'salaries', 'ratings']
 type P = { data: Admin; period: string; periods: string[]; prev: string | null; act: Act; nameOf: (id: string) => string }
@@ -85,7 +85,7 @@ function Overview(p: P & { go: (id: string) => void }) {
   ]
   const setReady = (ready: boolean) => run(() => act('settings_save', { period: data.current, ready, top: data.top }))
   return <div className="bento">
-    <section className="tile peri hero">
+    <section className="tile azure hero">
       <div>
         <p className="tag-line">Total for {all.length} people</p>
         {cur.length ? <><p className="big">{money(total)}<small>EGP</small></p>
@@ -103,9 +103,9 @@ function Overview(p: P & { go: (id: string) => void }) {
         <span>{!all.length ? 'No salaries in this period' : wait.length ? `${wait.length} not yet, see who` : 'Everyone confirmed'}</span>
       </button>
       <section className="tile mist"><h2>Bonuses</h2><p className="num">{money(kinds('bonus'))}</p></section>
-      <section className="tile mauve"><h2>Deductions</h2><p className="num">{money(kinds('deduction'))}</p></section>
+      <section className="tile rose"><h2>Deductions</h2><p className="num">{money(kinds('deduction'))}</p></section>
       <button className="tile blush" onClick={() => go('reports')}><h2>Open reports</h2><p className="num">{open}</p></button>
-      <button className="tile lilac" onClick={() => go('ratings')}><h2>Rating</h2><p className="num">{ratings.length ? (ratings.reduce((s, r) => s + r.stars, 0) / ratings.length).toFixed(1) : 'None'}</p></button>
+      <button className="tile ice" onClick={() => go('ratings')}><h2>Rating</h2><p className="num">{ratings.length ? (ratings.reduce((s, r) => s + r.stars, 0) / ratings.length).toFixed(1) : 'None'}</p></button>
     </div>
     {depts.length > 0 && <section className="wide"><h2>Departments</h2>
       <ul className="bars">{depts.map((d, i) => { const b = before.find((x) => x.dept === d.dept)?.total; return <li key={d.dept}><button aria-haspopup="dialog" onClick={() => setDept(d.dept)}>
@@ -131,7 +131,7 @@ function DeptDialog({ dept, data, periods, start, onClose }: { dept: string; dat
   const now = months.find((m) => m.x === at), before = months[months.findIndex((m) => m.x === at) - 1]
   const lines = data.lines.filter((l) => l.period === at && (l.dept || '(blank)') === dept).sort((a, b) => b.amount - a.amount)
   return <Dialog title={dept} onClose={onClose}>
-    <div className="tile lilac dept"><Columns rows={months.map((m) => ({ key: m.x, n: m.total, on: m.x === at, sub: m.people ? `${m.people} ${m.people === 1 ? 'person' : 'people'}` : 'Nothing' }))} onPick={setAt} /></div>
+    <div className="tile ice dept"><Columns rows={months.map((m) => ({ key: m.x, n: m.total, on: m.x === at, sub: m.people ? `${m.people} ${m.people === 1 ? 'person' : 'people'}` : 'Nothing' }))} onPick={setAt} /></div>
     <div className="head"><h3>{at}</h3>{now && before && <p className="quiet">{now.total === before.total ? `Same as ${before.x}` : `${signed(now.total - before.total)} from ${before.x}`}</p>}</div>
     {lines.length ? <ul className="plain ruled">{lines.map((l) => <li key={l.no}><span>{l.name}{chatText(l) && <small>{chatText(l)}</small>}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b></li>)}</ul> : <p>Nothing was paid for this in {at}.</p>}
   </Dialog>
@@ -202,7 +202,7 @@ function Salaries({ data, period, act, go }: P & { go: (id: string) => void }) {
   const people = [...new Set(rows.map((l) => l.id))].map((id) => ({ id, name: rows.find((l) => l.id === id)!.name, lines: rows.filter((l) => l.id === id) })).sort((a, b) => a.name.localeCompare(b.name))
   const blank: Edit = { id: '', dept: '', amount: '', note: '', chats: '', rate: '' }
   return <section className="full">
-    <div className="tile lilac meter"><p className="count">{money(net(cur))}<small>EGP in {cur.length} lines</small></p>
+    <div className="tile ice meter"><p className="count">{money(net(cur))}<small>EGP in {cur.length} lines</small></p>
       <div className="acts"><button className="btn dark" onClick={() => go('new-period')}><Plus /> New period</button><button className="btn" onClick={() => setEdit(blank)}><Plus /> Add one line</button></div></div>
     {period === data.current && data.ready && <p className="info">Assistants can see this period now, so every change here shows to them at once.</p>}
     <input className="search" type="search" aria-label="Search lines" placeholder="Search a name or department" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -294,7 +294,7 @@ function Logins({ data, act }: P) {
   const state = (r: Person) => !r.active ? 'Stopped' : !r.hasPassword ? 'No password yet' : r.mustChange ? 'Waiting for first sign-in' : 'Working'
   const people = data.roster.filter((r) => !r.deleted).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
   const team = data.roster.filter((r) => r.active), deleted = data.roster.filter((r) => r.deleted)
-  return <section className="full"><div className="tile mauve meter"><p className="count">{team.filter((r) => r.hasPassword && !r.mustChange).length}<small>of {team.length} signed in and chose a password</small></p>
+  return <section className="full"><div className="tile rose meter"><p className="count">{team.filter((r) => r.hasPassword && !r.mustChange).length}<small>of {team.length} signed in and chose a password</small></p>
       <button className="btn dark" onClick={() => setAdd({ id: next, name: '', active: true, old: false })}><Plus /> New person</button></div>
     <div className="head"><p>Each person opens their own link and signs in with their username and password. A new password stops the old one, and the link stays the same.</p><CopyButton text={people.filter((r) => r.active && r.key).map((r) => `${r.name}: ${personalLink(r.key!)}`).join('\n')} label="Copy all links" /></div>
     <input className="search" type="search" aria-label="Search logins" placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} />{!add && !gone && <Err text={error} />}

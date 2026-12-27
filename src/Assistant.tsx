@@ -9,7 +9,7 @@ import { Shell, useSection, type Section } from './Shell.tsx'
 import { Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
 
 const SECTIONS: Section[] = [
-  { id: 'salary', label: 'My salary', icon: Microscope, hue: 'peri' }, { id: 'months', label: 'Months', icon: ChartNoAxesColumn, hue: 'lilac' },
+  { id: 'salary', label: 'My salary', icon: Microscope, hue: 'azure' }, { id: 'months', label: 'Months', icon: ChartNoAxesColumn, hue: 'ice' },
   { id: 'rate', label: 'Rate us', icon: Star, hue: 'mist' }, { id: 'report', label: 'Report', icon: MessageCircleWarning, hue: 'blush' }]
 
 export function AssistantPage({ data, act, setView, signOut }: { data: Mine; act: Act; setView: (v: View) => void; signOut: () => void }) {
@@ -43,7 +43,7 @@ function Salary({ data, period, periods, act }: { data: Mine; period: string; pe
   const show = picked === null ? null : main[cells.findIndex((c) => c.key === picked)]
   return (
     <div className="bento">
-      <section className="tile peri hero mine">
+      <section className="tile azure hero mine">
         <div>
           <p className="print-only"><b>{data.name}</b>, {period}</p>
           {waiting ? <><h2 className="mid">Not in focus yet</h2><p>Your salary is still being prepared. It appears here as soon as it is ready.</p></>
@@ -63,7 +63,7 @@ function Salary({ data, period, periods, act }: { data: Mine; period: string; pe
       {(carry.length > 0 || message || data.top.length > 0) && <div className="aside">
         {message && <section className="tile ink"><h2>Message for you</h2><p className="body" dir="auto">{message.text}</p></section>}
         {carry.length > 0 && <section className="tile sky"><h2>Coming in your next salary</h2><ul className="plain">{carry.map((l, i) => <li key={i}><span>{l.dept}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b></li>)}</ul>{carry.length > 1 && <p className="total"><span>Total</span><b>{money(sum(carry))} EGP</b></p>}</section>}
-        {data.top.length > 0 && <section className="tile lilac no-print"><h2>Top achievers</h2><ol className="tops">{data.top.map((t) => <li key={t}><Face name={t} />{t}</li>)}</ol></section>}
+        {data.top.length > 0 && <section className="tile ice no-print"><h2>Top achievers</h2><ol className="tops">{data.top.map((t) => <li key={t}><Face name={t} />{t}</li>)}</ol></section>}
       </div>}
       <p className="print-only quiet">Daif Academy salary statement, printed {day(today())}</p>
     </div>
@@ -108,7 +108,7 @@ function Received({ data, period, act }: { data: Mine; period: string; act: Act 
 function Months({ data, periods, period, onPick }: { data: Mine; periods: string[]; period: string; onPick: (p: string) => void }) {
   const rows = periods.filter((p) => data.lines.some((l) => l.period === p)).map((p) => ({ p, n: net(data.lines.filter((l) => l.period === p)), got: data.receipts.some((r) => r.period === p) }))
   if (!rows.length) return <p>Your salaries will show here, month by month.</p>
-  return <section className="tile lilac full"><Columns rows={rows.slice(0, 8).reverse().map((r, i, a) => ({ key: r.p, n: r.n, sub: r.got ? 'Received' : i && a[i - 1] ? signed(r.n - a[i - 1].n) : '', on: r.p === period }))} onPick={onPick} /><p>Tap a month to open it.</p></section>
+  return <section className="tile ice full"><Columns rows={rows.slice(0, 8).reverse().map((r, i, a) => ({ key: r.p, n: r.n, sub: r.got ? 'Received' : i && a[i - 1] ? signed(r.n - a[i - 1].n) : '', on: r.p === period }))} onPick={onPick} /><p>Tap a month to open it.</p></section>
 }
 
 function Rate({ data, period, act }: { data: Mine; period: string; act: Act }) {
