@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { Check, Copy, X } from 'lucide-react'
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
   const id = useId()
@@ -30,6 +30,11 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       </div>
     </dialog>
   )
+}
+
+export function CopyButton({ text, label, className = 'btn small' }: { text: string; label: string; className?: string }) {
+  const [done, setDone] = useState(false)
+  return <button type="button" className={className} onClick={() => navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1800) }, () => setDone(false))}>{done ? <Check /> : <Copy />} <span aria-live="polite">{done ? 'Copied' : label}</span></button>
 }
 
 /** Asks once, in place, before something is removed. */

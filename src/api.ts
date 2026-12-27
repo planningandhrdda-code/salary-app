@@ -1,6 +1,6 @@
-import type { Line } from './logic.ts'
+import type { Draft, Line } from './logic.ts'
 
-export type Complaint = { no: number; at: string; id?: string; period: string; text: string; status: string; reply: string; replyAt: string | null }
+export type Complaint = { no: number; at: string; id?: string; period: string; kind: string; text: string; status: string; reply: string; replyAt: string | null }
 export type Rating = { id?: string; period: string; stars: number; recs: string; feedback: string }
 export type Receipt = { id?: string; period: string; date: string; comment: string }
 export type MustChange = { mustChange: true; username: string; name: string }
@@ -8,13 +8,13 @@ export type Mine = {
   role: 'assistant'; mustChange?: undefined; id: string; name: string; username: string; current: string; ready: boolean; top: string[]
   lines: Line[]; receipts: Receipt[]; ratings: Rating[]; messages: { period: string; text: string }[]; complaints: Complaint[]
 }
-export type Person = { id: string; name: string; active: boolean; username: string | null; mustChange: boolean | null; key: string | null; lastLogin: string | null }
+export type Person = { id: string; name: string; active: boolean; username: string | null; mustChange: boolean | null; hasPassword: boolean | null; key: string | null; lastLogin: string | null }
 export type Note = { no: number; at: string; period: string; id: string; note: string; fixPeriod: string; status: string }
 export type NewAccount = { id: string; name: string; username: string; password: string; key: string }
 export type Admin = {
   role: 'admin'; mustChange?: undefined; username: string; current: string; ready: boolean; top: string[]; roster: Person[]
   lines: (Line & { no: number; id: string; name: string })[]; receipts: Receipt[]; ratings: Rating[]
-  messages: { id: string; period: string; text: string; at: string }[]; complaints: Complaint[]; notes: Note[]; newAccount?: NewAccount
+  messages: { id: string; period: string; text: string; at: string }[]; complaints: Complaint[]; notes: Note[]; draft: Draft | null; sheetNames: Record<string, string>; newAccount?: NewAccount
 }
 export type View = Mine | Admin | MustChange
 export type Act = (action: string, data?: Record<string, unknown>) => Promise<View>

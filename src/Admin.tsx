@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react'
-import { ChartPie, Check, Copy, HandCoins, KeyRound, MessageCircleWarning, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Settings as Gear, Star, Users } from 'lucide-react'
+import { CalendarPlus, ChartPie, Check, HandCoins, KeyRound, MessageCircleWarning, NotebookPen, Pencil, Plus, ReceiptText, RefreshCw, Settings as Gear, Star, Users } from 'lucide-react'
 import { personalLink, type Act, type Admin, type NewAccount, type Person, type View } from './api.ts'
 import { Columns } from './Columns.tsx'
 import { Lens, STAINS } from './Lens.tsx'
 import { AccountForm } from './Login.tsx'
-import { byDept, chatText, day, kindOf, money, net, parsePaste, periodProblem, signed, sortPeriods, sum } from './logic.ts'
+import { byDept, chatText, day, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum } from './logic.ts'
+import { NewPeriod, useDraft } from './NewPeriod.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
-import { Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
+import { CopyButton, Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
 
 const SECTIONS: Section[] = [
-  { id: 'overview', label: 'Overview', icon: ChartPie, hue: 'orange' }, { id: 'received', label: 'Received', icon: HandCoins, hue: 'teal' },
+  { id: 'overview', label: 'Overview', icon: ChartPie, hue: 'orange' }, { id: 'new-period', label: 'New period', icon: CalendarPlus, hue: 'rainbow' },
+  { id: 'received', label: 'Received', icon: HandCoins, hue: 'teal' },
   { id: 'people', label: 'People', icon: Users, hue: 'blue' }, { id: 'salaries', label: 'Salaries', icon: ReceiptText, hue: 'violet' },
   { id: 'reports', label: 'Reports', icon: MessageCircleWarning, hue: 'pink' }, { id: 'ratings', label: 'Ratings', icon: Star, hue: 'yellow' },
-  { id: 'notes', label: 'Notes', icon: NotebookPen, hue: 'green' }, { id: 'logins', label: 'Logins', icon: KeyRound, hue: 'coral' },
+  { id: 'notes', label: 'Notes', icon: NotebookPen, hue: 'green' }, { id: 'logins', label: 'Links and logins', icon: KeyRound, hue: 'coral' },
   { id: 'settings', label: 'Settings', icon: Gear, hue: 'grey' }]
 const BY_PERIOD = ['overview', 'received', 'people', 'salaries', 'ratings']
 type P = { data: Admin; period: string; periods: string[]; prev: string | null; act: Act; nameOf: (id: string) => string }
@@ -28,6 +30,7 @@ export function AdminPage({ data, act, setView, signOut }: { data: Admin; act: A
   const period = periods.includes(chosen) ? chosen : data.current || periods[0] || ''
   const prev = periods[periods.indexOf(period) + 1] ?? null
   const { busy, error, run } = useBusy()
+  const prep = useDraft(data, act)
   const nameOf = (id: string) => data.roster.find((r) => r.id === id)?.name ?? (id ? 'Unknown' : 'General')
   const p: P = { data, period, periods, prev, act, nameOf }
   const refresh = () => run(async () => { await act('open'); setFresh(true); setTimeout(() => setFresh(false), 1800) })
@@ -38,9 +41,10 @@ export function AdminPage({ data, act, setView, signOut }: { data: Admin; act: A
         <button className="round" aria-label="Refresh" disabled={busy} onClick={refresh}>{fresh ? <Check /> : <RefreshCw className={busy ? 'spin' : ''} />}<span aria-live="polite">{busy ? 'Loading' : fresh ? 'Up to date' : 'Refresh'}</span></button></header>
       <Err text={error} />
       {at === 'overview' && <Overview {...p} go={go} />}
+      {at === 'new-period' && <NewPeriod {...{ data, act, prep }} onDone={() => { setPeriod(''); go('overview') }} />}
       {at === 'received' && <Received {...p} />}
       {at === 'people' && <People {...p} />}
-      {at === 'salaries' && <Salaries key={period} {...p} />}
+      {at === 'salaries' && <Salaries key={period} {...p} go={go} />}
       {at === 'reports' && <Reports {...p} />}
       {at === 'ratings' && <Ratings {...p} />}
       {at === 'notes' && <Notes {...p} />}
@@ -86,7 +90,7 @@ function Overview(p: P & { go: (id: string) => void }) {
         <p className="tag-line">Total for {all.length} people</p>
         {cur.length ? <><p className="big">{money(total)}<small>EGP</small></p>
           {prev && pre.length > 0 && <p className="chip">{signed(total - last)} ({signed(Math.round(((total - last) / last) * 1000) / 10)}%) from {prev}</p>}</>
-          : <><h2 className="mid">No salaries yet</h2><p>Add them in Salaries.</p></>}
+          : <><h2 className="mid">No salaries yet</h2><button className="btn dark" onClick={() => go('new-period')}><Plus /> New period</button></>}
         {isNow && <p className="state"><i className={data.ready ? 'on' : ''} />{data.ready ? 'Assistants can see it' : 'Hidden from assistants'} {data.ready ? <Sure busy={busy} label="Hide" ask="Hide it from everyone?" onYes={() => setReady(false)} /> : cur.length > 0 && <Sure busy={busy} label="Show it" ask="Show it to everyone?" onYes={() => setReady(true)} />}</p>}
         <Err text={error} />
       </div>
@@ -136,14 +140,13 @@ function DeptDialog({ dept, data, periods, start, onClose }: { dept: string; dat
 function Received(p: P) {
   const { all, got, wait } = useReceived(p)
   const [open, setOpen] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
   if (!all.length) return <p>There are no salaries in {p.period} yet.</p>
   const share = Math.round((got.length / all.length) * 100), cash = (l: typeof all) => money(l.reduce((s, r) => s + r.n, 0))
   return <>
     <section className="tile teal full meter"><p className="count">{got.length}<small>of {all.length} received</small></p>
       <div><i className="track"><em style={{ width: `${share}%` }} /></i><p><b>{cash(got)} EGP</b> confirmed, <b>{cash(wait)} EGP</b> not confirmed yet</p></div></section>
     <div className="halves">
-      <section><div className="head"><h2>Not yet <b className="tag">{wait.length}</b></h2>{wait.length > 0 && <button className="btn small" onClick={() => navigator.clipboard.writeText(wait.map((r) => r.name).join('\n')).then(() => setCopied(true), () => setCopied(false))}><Copy /> {copied ? 'Copied' : 'Copy names'}</button>}</div>
+      <section><div className="head"><h2>Not yet <b className="tag">{wait.length}</b></h2>{wait.length > 0 && <CopyButton text={wait.map((r) => r.name).join('\n')} label="Copy names" />}</div>
         {wait.length ? <ul className="folk">{wait.map((r) => <li key={r.id}><button onClick={() => setOpen(r.id)}><Face name={r.name} off /><span>{r.name}</span><b>{money(r.n)}</b></button></li>)}</ul> : <p>Everyone confirmed.</p>}</section>
       <section><div className="head"><h2>Received <b className="tag ok">{got.length}</b></h2></div>
         {got.length ? <ul className="folk">{got.map((r) => <li key={r.id}><button onClick={() => setOpen(r.id)}><Face name={r.name} /><span>{r.name}<small>{day(r.rc!.date)}</small>{r.rc!.comment && <small dir="auto">{r.rc!.comment}</small>}</span><b>{money(r.n)}</b></button></li>)}</ul> : <p>No one has confirmed yet.</p>}</section>
@@ -177,6 +180,7 @@ function PersonDialog({ id, data, period, act, nameOf, onClose }: P & { id: stri
   const [text, setText] = useState(msg?.text ?? '')
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useBusy()
+  const key = data.roster.find((r) => r.id === id && r.active)?.key
   return <Dialog title={nameOf(id)} onClose={onClose}>
     <p className="meta">{period}</p>
     {mine.length ? <><ul className="plain">{mine.map((l) => <li key={l.no}><span>{l.dept}{chatText(l) && <small>{chatText(l)}</small>}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b></li>)}</ul><p className="total"><span>Net salary</span><b>{money(net(mine))} EGP</b></p></> : <p>No salary lines in this period.</p>}
@@ -185,30 +189,29 @@ function PersonDialog({ id, data, period, act, nameOf, onClose }: P & { id: stri
       <Field label="Message under this salary" hint="The assistant sees it. Leave it empty to remove it.">{(f) => <textarea id={f} dir="auto" rows={3} maxLength={3000} value={text} onChange={(e) => { setText(e.target.value); setSaved(false) }} />}</Field>
       <Err text={error} /><button className="btn" disabled={busy || text === (msg?.text ?? '')}>Save message</button>{saved && <span role="status"> Saved.</span>}
     </form>
+    {key && <><h3>Personal link</h3><LinkLine url={personalLink(key)} /></>}
   </Dialog>
 }
 
 type Edit = { no?: number; id: string; dept: string; amount: string; note: string; chats: string; rate: string }
-function Salaries({ data, period, act }: P) {
+function Salaries({ data, period, act, go }: P & { go: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<Edit | null>(null)
-  const [paste, setPaste] = useState(false)
   const { busy, error, run } = useBusy()
   const cur = data.lines.filter((l) => l.period === period), rows = cur.filter((l) => `${l.name} ${l.dept}`.toLowerCase().includes(q.trim().toLowerCase()))
   const people = [...new Set(rows.map((l) => l.id))].map((id) => ({ id, name: rows.find((l) => l.id === id)!.name, lines: rows.filter((l) => l.id === id) })).sort((a, b) => a.name.localeCompare(b.name))
   const blank: Edit = { id: '', dept: '', amount: '', note: '', chats: '', rate: '' }
   return <section className="full">
     <div className="tile violet meter"><p className="count">{money(net(cur))}<small>EGP in {cur.length} lines</small></p>
-      <div className="acts"><button className="btn dark" onClick={() => setPaste(true)}><Plus /> Add a whole period</button><button className="btn" onClick={() => setEdit(blank)}><Plus /> Add one line</button></div></div>
+      <div className="acts"><button className="btn dark" onClick={() => go('new-period')}><Plus /> New period</button><button className="btn" onClick={() => setEdit(blank)}><Plus /> Add one line</button></div></div>
     {period === data.current && data.ready && <p className="info">Assistants can see this period now, so every change here shows to them at once.</p>}
     <input className="search" type="search" aria-label="Search lines" placeholder="Search a name or department" value={q} onChange={(e) => setQ(e.target.value)} />
     <Err text={error} />
     <ul className="slips">{people.map((x) => <li key={x.id}><header><Face name={x.name} /><h3>{x.name}</h3><b>{money(net(x.lines))}</b></header>
       <ul>{x.lines.map((l) => <li key={l.no}><span>{l.dept || 'No department'}{chatText(l) && <small>{chatText(l)}</small>}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b>
         <span className="acts"><button className="icon" aria-label={`Edit ${l.name}, ${l.dept}`} title="Edit" onClick={() => setEdit({ no: l.no, id: l.id, dept: l.dept, amount: String(l.amount), note: l.note, chats: String(l.chats ?? ''), rate: String(l.rate ?? '') })}><Pencil /></button><Sure busy={busy} label="Delete" ask="Delete this line?" onYes={() => run(() => act('line_delete', { no: l.no }))} /></span></li>)}</ul></li>)}</ul>
-    {!rows.length && <p>{cur.length ? `Nothing matches "${q}".` : 'No lines yet. Add a whole period, or one line at a time.'}</p>}
+    {!rows.length && <p>{cur.length ? `Nothing matches "${q}".` : 'No lines yet. Start a new period, or add one line at a time.'}</p>}
     {edit && <LineDialog start={edit} {...{ data, period, act }} onClose={() => setEdit(null)} />}
-    {paste && <PasteDialog data={data} act={act} onClose={() => setPaste(false)} />}
   </section>
 }
 
@@ -234,29 +237,6 @@ function LineDialog({ start, data, period, act, onClose }: { start: Edit; data: 
   </Dialog>
 }
 
-function PasteDialog({ data, act, onClose }: { data: Admin; act: Act; onClose: () => void }) {
-  const [text, setText] = useState('')
-  const [typed, setPeriod] = useState('')
-  const { busy, error, run } = useBusy()
-  const r = useMemo(() => parsePaste(text, data.roster), [text, data.roster])
-  const period = typed || r.periods[0] || '', bad = period ? periodProblem(period) : '', exists = data.lines.some((l) => l.period === period)
-  const lines = r.rows.map((x) => ({ ...x, period, chats: null, rate: null }))
-  return <Dialog title="Add a whole period" onClose={onClose}>
-    <form onSubmit={(e) => { e.preventDefault(); run(async () => { await act('lines_import', { period, rows: r.rows }); onClose() }) }}>
-      <Field label="Rows from the sheet" hint="Copy these columns in this order: ID, Name, Period, Department / Task, Amount, Note, Chats, Chat Rate. The ID can be blank if the name is written exactly as it is in Logins.">{(id) => <textarea id={id} rows={7} className="mono" value={text} onChange={(e) => setText(e.target.value)} />}</Field>
-      <Field label="Period">{(id) => <input id={id} value={period} placeholder="DEC 2026-JAN 2027" onChange={(e) => setPeriod(e.target.value)} />}</Field>
-      <Err text={bad} />
-      {exists && <Err text={`${period} already has salary lines, so nothing can be added twice.`} />}
-      {r.errors.length > 0 && <ul className="err">{r.errors.slice(0, 8).map((x) => <li key={x}>{x}</li>)}{r.errors.length > 8 && <li>and {r.errors.length - 8} more</li>}</ul>}
-      {r.warnings.length > 0 && <ul className="checks">{r.warnings.slice(0, 8).map((x) => <li key={x}>{x}</li>)}{r.warnings.length > 8 && <li>and {r.warnings.length - 8} more</li>}</ul>}
-      {r.rows.length > 0 && <p><b>{r.rows.length} lines for {new Set(r.rows.map((x) => x.id)).size} people, {money(net(lines))} EGP net.</b></p>}
-      {period && period === data.current && data.ready && <p className="info">This is the current period and it is visible, so assistants see the lines as soon as you add them.</p>}
-      {period && period !== data.current && <p className="info">Only the current period can be hidden. Set {period} as current and hidden in Settings first if you want to check it before assistants see it.</p>}
-      <Err text={error} /><button className="btn" disabled={busy || !r.rows.length || r.errors.length > 0 || !period || !!bad || exists}>Add {r.rows.length || ''} lines</button>
-    </form>
-  </Dialog>
-}
-
 function Reports({ data, act, period, nameOf }: P) {
   if (!data.complaints.length) return <p>No one has reported a problem.</p>
   return <section className="full"><ul className="cards">{[...data.complaints].sort((a, b) => Number(a.status === 'Resolved') - Number(b.status === 'Resolved')).map((c) => <Report key={c.no} {...{ c, act, period, nameOf }} />)}</ul></section>
@@ -266,7 +246,7 @@ function Report({ c, act, nameOf }: { c: Admin['complaints'][number]; act: Act; 
   const { busy, error, run } = useBusy()
   const save = (status: string) => run(() => act('complaint_update', { no: c.no, status, reply }))
   return <li><h3><Face name={nameOf(c.id!)} />{nameOf(c.id!)}</h3><p className="meta"><b className={c.status === 'Resolved' ? 'tag ok' : 'tag'}>{c.status}</b> {c.period}, {day(c.at)}</p>
-    <p dir="auto" className="body">{c.text}</p>
+    {c.kind && <p><b>{PROBLEMS[c.kind]}</b></p>}{c.text && <p dir="auto" className="body">{c.text}</p>}
     <Field label="Your reply">{(id) => <textarea id={id} dir="auto" rows={2} value={reply} onChange={(e) => setReply(e.target.value)} />}</Field><Err text={error} />
     <p className="acts"><button className="btn" disabled={busy} onClick={() => save('Resolved')}>{c.status === 'Resolved' ? 'Save reply' : 'Reply and resolve'}</button><button className="link" disabled={busy} onClick={() => save('Open')}>{c.status === 'Resolved' ? 'Open again' : 'Reply and keep open'}</button><Sure busy={busy} label="Delete" ask="Delete this report?" onYes={() => run(() => act('complaint_remove', { no: c.no }))} /></p></li>
 }
@@ -289,7 +269,7 @@ function Notes({ data, period, act, nameOf }: P) {
       <Field label="Note">{(id) => <input id={id} dir="auto" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />}</Field>
       <Field label="Fix in period">{(id) => <input id={id} value={f.fixPeriod} onChange={(e) => setF({ ...f, fixPeriod: e.target.value })} />}</Field>
       <button className="btn dark" disabled={busy || !f.text.trim()}>Add note</button></form><Err text={error} />
-    <ul className="cards">{data.notes.map((n) => <li key={n.no}><p className="meta"><b className={n.status === 'Done' ? 'tag ok' : 'tag'}>{n.status}</b> <b>{nameOf(n.id)}</b> {n.period}, {day(n.at)}{n.fixPeriod && `, fix in ${n.fixPeriod}`}</p><p dir="auto" className="body">{n.note}</p><button className="link" disabled={busy} onClick={() => run(() => act('note_status', { no: n.no, status: n.status === 'Done' ? 'Open' : 'Done' }))}>{n.status === 'Done' ? 'Open again' : 'Mark as done'}</button></li>)}</ul></section>
+    <ul className="cards">{data.notes.map((n) => <li key={n.no}><p className="meta"><b className={n.status === 'Done' ? 'tag ok' : 'tag'}>{n.status}</b> <b>{nameOf(n.id)}</b> {n.period}, {day(n.at)}{n.fixPeriod && `, fix in ${n.fixPeriod}`}</p><p dir="auto" className="body">{n.note}</p><p className="acts"><button className="link" disabled={busy} onClick={() => run(() => act('note_status', { no: n.no, status: n.status === 'Done' ? 'Open' : 'Done' }))}>{n.status === 'Done' ? 'Open again' : 'Mark as done'}</button><Sure busy={busy} label="Delete" ask="Delete this note?" onYes={() => run(() => act('note_delete', { no: n.no }))} /></p></li>)}</ul></section>
 }
 
 export const slackText = (a: NewAccount) => `Hi ${a.name.split(' ')[0]}, your new Daif Academy salary page is ready.
@@ -300,24 +280,26 @@ Password: ${a.password}
 
 Open your link and sign in. It will ask you to choose your own username and password. Please don't share the link or the password with anyone.`
 
+/** The personal link, written out. It opens in a new tab, where nobody is signed in yet. */
+const LinkLine = ({ url }: { url: string }) => <p className="url"><a href={url} target="_blank" rel="noreferrer">{url.replace('https://', '')}</a><CopyButton text={url} label="Copy link" /></p>
+
 function Logins({ data, act }: P) {
   const [made, setMade] = useState<NewAccount | null>(null)
-  const [copied, setCopied] = useState(false)
   const [add, setAdd] = useState<{ id: string; name: string; active: boolean; old: boolean } | null>(null)
   const [q, setQ] = useState('')
   const { busy, error, run } = useBusy()
-  const issue = (r: Person) => run(async () => { const v = await act('account_issue', { id: r.id }); setCopied(false); setMade((v as Admin).newAccount ?? null) })
+  const issue = (r: Person) => run(async () => { const v = await act('account_issue', { id: r.id }); setMade((v as Admin).newAccount ?? null) })
   const next = 'A' + String(Math.max(0, ...data.roster.map((r) => Number(r.id.slice(1)) || 0)) + 1).padStart(2, '0')
-  const state = (r: Person) => !r.active ? 'Stopped' : !r.username ? 'No login yet' : r.mustChange ? 'Waiting for first sign-in' : 'Working'
+  const state = (r: Person) => !r.active ? 'Stopped' : !r.hasPassword ? 'No password yet' : r.mustChange ? 'Waiting for first sign-in' : 'Working'
   const people = [...data.roster].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
   const team = data.roster.filter((r) => r.active)
-  return <section className="full"><div className="tile coral meter"><p className="count">{team.filter((r) => r.username && !r.mustChange).length}<small>of {team.length} signed in and chose a password</small></p>
+  return <section className="full"><div className="tile coral meter"><p className="count">{team.filter((r) => r.hasPassword && !r.mustChange).length}<small>of {team.length} signed in and chose a password</small></p>
       <button className="btn dark" onClick={() => setAdd({ id: next, name: '', active: true, old: false })}><Plus /> New person</button></div>
-    <p>Each person has a personal link, a username and a password. A new password stops the old one.</p>
+    <div className="head"><p>Each person opens their own link and signs in with their username and password. A new password stops the old one, and the link stays the same.</p><CopyButton text={people.filter((r) => r.active && r.key).map((r) => `${r.name}: ${personalLink(r.key!)}`).join('\n')} label="Copy all links" /></div>
     <input className="search" type="search" aria-label="Search logins" placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} /><Err text={error} />
-    <ul className="folk logins">{people.map((r) => <li key={r.id}><Face name={r.name} off={!r.active} /><span>{r.name}<small>{r.username ? `@${r.username}` : ''}{r.lastLogin && `, last here ${day(r.lastLogin)}`}</small></span><b className={state(r) === 'Working' ? 'tag ok' : r.active && r.username ? 'tag wait' : 'tag none'}>{state(r)}</b>
-      <span className="acts"><button className="icon" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setAdd({ id: r.id, name: r.name, active: r.active, old: true })}><Pencil /></button>{r.active && (r.username ? <Sure busy={busy} label="New password" ask="Stop the old password?" onYes={() => issue(r)} /> : <button className="link" disabled={busy} onClick={() => issue(r)}>Make login</button>)}</span></li>)}</ul>
-    {made && <Dialog title={`Login for ${made.name}`} onClose={() => setMade(null)}><p>Send this to {made.name.split(' ')[0]} in a private message. The password is shown only now. To try the link yourself, open it in a private window, because on this tab it signs you out.</p><pre className="copy">{slackText(made)}</pre><button className="btn" onClick={() => navigator.clipboard.writeText(slackText(made)).then(() => setCopied(true), () => setCopied(false))}><Copy /> {copied ? 'Copied' : 'Copy message'}</button></Dialog>}
+    <ul className="folk logins">{people.map((r) => <li key={r.id}><Face name={r.name} off={!r.active} /><span>{r.name}<small>{r.username ? `@${r.username}` : ''}{r.lastLogin && `, last here ${day(r.lastLogin)}`}</small></span><b className={state(r) === 'Working' ? 'tag ok' : r.active && r.hasPassword ? 'tag wait' : 'tag none'}>{state(r)}</b>
+      <span className="acts"><button className="icon" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setAdd({ id: r.id, name: r.name, active: r.active, old: true })}><Pencil /></button>{r.active && (r.hasPassword ? <Sure busy={busy} label="New password" ask="Stop the old password?" onYes={() => issue(r)} /> : <button className="link" disabled={busy} onClick={() => issue(r)}>Make password</button>)}</span>{r.active && r.key && <LinkLine url={personalLink(r.key)} />}</li>)}</ul>
+    {made && <Dialog title={`Login for ${made.name}`} onClose={() => setMade(null)}><p>Send this to {made.name.split(' ')[0]} in a private message. The password is shown only now.</p><pre className="copy">{slackText(made)}</pre><CopyButton className="btn" text={slackText(made)} label="Copy message" /></Dialog>}
     {add && <Dialog title={add.old ? 'Edit person' : 'New person'} onClose={() => setAdd(null)}><form onSubmit={(e) => { e.preventDefault(); run(async () => { if (!add.old && data.roster.some((r) => r.name.trim().toLowerCase() === add.name.trim().toLowerCase())) throw new Error('Someone already has this name. Add the family name.'); await act('assistant_save', { id: add.id, name: add.name, active: add.active }); setAdd(null) }) }}>
       <Field label="Name">{(id) => <input id={id} value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} />}</Field>
       {add.old && <label className="check"><input type="checkbox" checked={add.active} onChange={(e) => setAdd({ ...add, active: e.target.checked })} /> Still on the team and can sign in</label>}

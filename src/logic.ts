@@ -57,44 +57,35 @@ export function byDept(ls: Line[]) {
   return [...o.values()].sort((a, b) => b.total - a.total)
 }
 
-export type ImportResult = { rows: { id: string; dept: string; amount: number; note: string; chats: string; rate: string }[]; periods: string[]; errors: string[]; warnings: string[] }
-
-const num = (s: string) => {
-  const t = s.replace(/[,\s]|EGP/gi, '').replace('−', '-')
-  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null
+/** Reads "1,500", "1,500.00 EGP" and −500. Anything else is null. */
+export function num(v: string | number | null | undefined): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) / 100 : null
+  const t = (v ?? '').replace(/[,\s]|EGP/gi, '').replace('−', '-')
+  return /^-?\d+(\.\d+)?$/.test(t) ? Math.round(Number(t) * 100) / 100 : null
 }
 
-/** Rows copied from a sheet: ID, Name, Period, Department / Task, Amount, Note, Chats, Chat Rate.
- * The ID may be blank: then the name has to be exactly one active person. */
-export function parsePaste(text: string, roster: { id: string; name: string; active?: boolean }[]): ImportResult {
-  const out: ImportResult = { rows: [], periods: [], errors: [], warnings: [] }
-  const names = new Map(roster.map((r) => [r.id, r.name]))
-  const seen = new Set<string>()
-  text.replace(/\r/g, '').split('\n').forEach((raw, i) => {
-    if (!raw.trim()) return
-    const c = raw.split('\t').map((x) => x.trim())
-    if (c[0].toLowerCase() === 'id') return
-    const at = `Row ${i + 1}`
-    const [idRaw, name = '', period = '', dept = '', amountRaw = '', note = '', chats = '', rate = ''] = c
-    const same = idRaw ? [] : roster.filter((r) => r.active !== false && r.name.trim().toLowerCase() === name.toLowerCase())
-    const id = same.length === 1 ? same[0].id : idRaw.toUpperCase()
-    const amount = num(amountRaw)
-    if (c.length < 5) return out.errors.push(`${at}: needs at least ID, Name, Period, Department and Amount.`)
-    if (!names.has(id)) return out.errors.push(`${at}: ${name || id || 'a row with no name'} is not in Logins. Add the person there first.`)
-    if (amount === null) return out.errors.push(`${at}: the amount "${amountRaw}" is not a number.`)
-    if (!dept) return out.errors.push(`${at}: the department is blank.`)
-    if ((chats && num(chats) === null) || (rate && num(rate) === null)) return out.errors.push(`${at}: chats and chat rate must be numbers.`)
-    if (/deduct/i.test(dept) && amount > 0) return out.errors.push(`${at}: a deduction must be negative, like -${amountRaw}.`)
-    if (names.get(id) !== name) out.warnings.push(`${at}: the code belongs to ${names.get(id)}, but the row says ${name || 'nothing'}.`)
-    if (chats && rate && Math.abs(num(chats)! * num(rate)! - amount) >= 1) out.warnings.push(`${at}: ${chats} × ${rate} is not ${amountRaw}.`)
-    const key = [id, period, dept, amount, note].join('|')
-    if (seen.has(key)) out.warnings.push(`${at}: the same line for ${names.get(id)} is there twice.`)
-    seen.add(key)
-    if (period && !out.periods.includes(period)) out.periods.push(period)
-    out.rows.push({ id, dept, amount, note, chats: chats && String(num(chats)), rate: rate && String(num(rate)) })
-  })
-  if (out.periods.length > 1) out.errors.push(`The rows have ${out.periods.length} periods: ${out.periods.join(', ')}. Paste one period at a time.`)
-  return out
+const NAMES = Object.keys(MONTHS)
+const spell = (m: number, y: number) => { const to = (m + 1) % 12; return to ? `${NAMES[m]}-${NAMES[to]} ${y}` : `${NAMES[m]} ${y}-${NAMES[to]} ${y + 1}` }
+/** NOV-DEC 2026 is followed by DEC 2026-JAN 2027. */
+export function nextPeriod(p: string): string {
+  const k = periodKey(p)
+  return k === null ? '' : k % 100 === 12 ? spell(0, Math.floor(k / 100) + 1) : spell(k % 100, Math.floor(k / 100))
+}
+/** Finds a period in a file name, such as "Salaries NOV-DEC 2026" or "Dec-Jan 2027". */
+export function periodIn(s: string): string {
+  const m = s.toUpperCase().match(/(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s*(\d{4})?\s*[-–_ ]\s*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s*(\d{4})/)
+  return m ? spell(MONTHS[m[1]] - 1, Number(m[2] ?? Number(m[4]) - (m[1] === 'DEC' ? 1 : 0))) : ''
+}
+
+/** One line of a period that is still being prepared. Numbers stay as typed until the period is created. */
+export type DraftRow = { id: string; dept: string; amount: string; note: string; chats: string; rate: string }
+/** names remembers which person each name in an imported sheet is. */
+export type Draft = { period: string; rows: DraftRow[]; names: Record<string, string> }
+export const isDeduction = (dept: string) => /deduct/i.test(dept)
+/** A deduction is typed as a plain number and always comes off the salary. */
+export function amountOf(r: DraftRow): number | null {
+  const n = num(r.amount)
+  return n === null || n === 0 ? null : isDeduction(r.dept) ? -Math.abs(n) : n
 }
 
 /** Packs circles whose areas follow the values, biggest in the middle. Returned in a circle of radius 1. */
@@ -127,6 +118,9 @@ export function pack(values: number[]): { x: number; y: number; r: number }[] {
   const R = Math.max(...done.map((c) => Math.hypot(c.x - cx, c.y - cy) + c.r))
   return done.sort((a, b) => a.i - b.i).map((c) => ({ x: (c.x - cx) / R, y: (c.y - cy) / R, r: c.r / R }))
 }
+
+/** What an assistant can report. The database accepts the same keys. */
+export const PROBLEMS: Record<string, string> = { over: 'My salary is more than it should be', under: 'My salary is less than it should be', object: 'I disagree with the salary that was set', other: 'Something else' }
 
 const TZ = 'Africa/Cairo'
 export const day = (iso: string | null) => iso ? new Date(iso.length === 10 ? iso + 'T12:00:00Z' : iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ }) : ''

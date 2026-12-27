@@ -3,7 +3,7 @@ import { ChartNoAxesColumn, CircleCheckBig, Download, MessageCircleWarning, Micr
 import type { Act, Mine, View } from './api.ts'
 import { BlurredLens, Lens, STAINS } from './Lens.tsx'
 import { AccountForm } from './Login.tsx'
-import { chatText, day, inNet, kindOf, money, net, signed, sortPeriods, sum, today, type Line } from './logic.ts'
+import { chatText, day, inNet, kindOf, money, net, PROBLEMS, signed, sortPeriods, sum, today, type Line } from './logic.ts'
 import { Columns } from './Columns.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
 import { Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
@@ -19,12 +19,13 @@ export function AssistantPage({ data, act, setView, signOut }: { data: Mine; act
   const [at, go] = useSection(SECTIONS)
   return (
     <Shell list={SECTIONS} at={at} go={go} name={data.name} role={`@${data.username}`} onAccount={() => setAccount(true)} signOut={signOut}>
-      <header className="top"><h1>{at === 'salary' ? `Ahlan, ${data.name.split(' ')[0]}` : at === 'months' ? 'Month by month' : at === 'rate' ? 'How was this month?' : 'Something wrong?'}</h1>
+      <header className="top"><h1>{at === 'salary' ? `Hello, ${data.name.split(' ')[0]}` : at === 'months' ? 'Month by month' : at === 'rate' ? 'How was this month?' : 'Something wrong?'}</h1>
         {at !== 'months' && <Periods list={periods} value={period} onPick={setPeriod} />}</header>
       {at === 'salary' && <Salary key={period} data={data} period={period} periods={periods} act={act} />}
       {at === 'months' && <Months data={data} periods={periods} period={period} onPick={(p) => { setPeriod(p); go('salary') }} />}
       {at === 'rate' && <Rate key={period} data={data} period={period} act={act} />}
       {at === 'report' && <Problems key={period} data={data} period={period} act={act} />}
+      <p className="wish" lang="ar" dir="rtl">كل شهر و انتم طيبين ♥️</p>
       {account && <Dialog title="Username and password" onClose={() => setAccount(false)}><AccountForm username={data.username} onSaved={(v) => { setView(v); setAccount(false) }} button="Save" /></Dialog>}
     </Shell>
   )
@@ -42,10 +43,9 @@ function Salary({ data, period, periods, act }: { data: Mine; period: string; pe
   const show = picked === null ? null : main[cells.findIndex((c) => c.key === picked)]
   return (
     <div className="bento">
-      <section className="tile orange hero">
+      <section className="tile orange hero mine">
         <div>
-          <p className="print-only"><b>{data.name}</b></p>
-          <p className="tag-line">{period}</p>
+          <p className="print-only"><b>{data.name}</b>, {period}</p>
           {waiting ? <><h2 className="mid">Not in focus yet</h2><p>Your salary is still being prepared. It appears here as soon as it is ready.</p></>
             : !mine.length ? <><h2 className="mid">No salary here</h2><p>There is nothing for you in {period}. If that looks wrong, send a report.</p></>
             : <><p className="big">{money(total)}<small>EGP</small></p>
@@ -98,7 +98,7 @@ function Received({ data, period, act }: { data: Mine; period: string; act: Act 
     <section className="tile teal side-tile no-print"><h2>Did the money reach you?</h2>
       <form onSubmit={(e) => { e.preventDefault(); run(() => act('receipt_save', { period, date, comment })) }}>
         <Field label="Date you received it">{(id) => <input id={id} type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />}</Field>
-        <Field label="Comment (optional)">{(id) => <textarea id={id} dir="auto" rows={2} maxLength={1500} value={comment} onChange={(e) => setComment(e.target.value)} />}</Field>
+        <Field label="Comment (optional)">{(id) => <textarea id={id} dir="auto" rows={1} maxLength={1500} value={comment} onChange={(e) => setComment(e.target.value)} />}</Field>
         <Err text={error} /><button className="btn dark" disabled={busy}>I received it</button>
       </form>
     </section>
@@ -138,16 +138,18 @@ function Rate({ data, period, act }: { data: Mine; period: string; act: Act }) {
 
 function Problems({ data, period, act }: { data: Mine; period: string; act: Act }) {
   const [text, setText] = useState('')
+  const [kind, setKind] = useState('')
   const { busy, error, run } = useBusy()
   return (
     <><section className="tile pink full">
-      <form className="narrow" onSubmit={(e) => { e.preventDefault(); run(async () => { await act('complaint_add', { period, text }); setText('') }) }}>
-        <Field label={`Tell us about your ${period} salary`}>{(id) => <textarea id={id} dir="auto" rows={3} maxLength={1500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Say which task or amount is wrong, and what you expected." />}</Field>
-        <Err text={error} /><button className="btn dark" disabled={busy || !text.trim()}>Send report</button>
+      <form className="narrow" onSubmit={(e) => { e.preventDefault(); run(async () => { await act('complaint_add', { period, kind, text }); setText(''); setKind('') }) }}>
+        <fieldset><legend>What is wrong with your {period} salary?</legend><div className="kinds">{Object.entries(PROBLEMS).map(([k, label]) => <label key={k}><input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />{label}</label>)}</div></fieldset>
+        <Field label={kind === 'other' ? 'Tell us about it' : 'Details (optional)'}>{(id) => <textarea id={id} dir="auto" rows={3} maxLength={1500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Say which task or amount is wrong, and what you expected." />}</Field>
+        <Err text={error} /><button className="btn dark" disabled={busy || !kind || (kind === 'other' && !text.trim())}>Send report</button>
       </form></section>
       {data.complaints.length > 0 && <section className="full"><h2>Your reports</h2><ul className="cards">{data.complaints.map((c) => <li key={c.no}>
         <p className="meta"><b className={c.status === 'Resolved' ? 'tag ok' : 'tag'}>{c.status}</b> {c.period}, {day(c.at)}</p>
-        <p dir="auto">{c.text}</p>
+        {c.kind && <h3>{PROBLEMS[c.kind]}</h3>}{c.text && <p dir="auto">{c.text}</p>}
         {c.reply && <p className="said" dir="auto"><b>Reply:</b> {c.reply}</p>}
         <Sure busy={busy} label="Delete" ask="Delete this report?" onYes={() => run(() => act('complaint_delete', { no: c.no, period }))} /></li>)}</ul></section>}
     </>

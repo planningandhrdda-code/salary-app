@@ -37,7 +37,7 @@ export function Login({ linkKey, notice, onDone }: { linkKey: string | null; not
   }
   return (
     <Shell>
-      <h1>{who ? `Ahlan, ${who.name.split(' ')[0]}` : 'Your salary, up close'}</h1>
+      <h1>{who ? `Hello, ${who.name.split(' ')[0]}` : 'Your salary, up close'}</h1>
       <p>{who?.first ? 'Use the username and password from your Slack message. You choose your own right after.' : 'Sign in to see every part of your salary.'}</p>
       {notice && <p className="info" role="status">{notice}</p>}
       <Err text={linkError} />

@@ -5,7 +5,7 @@ Each assistant signs in and sees every part of their salary, confirms they recei
 This repository is public, so it holds the app's code only. **Never commit salaries, names, usernames, passwords or personal links.**
 
 - The app: Vite, React and TypeScript, published to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main`.
-- The data: the private `salary` schema in the homework-tracker Supabase project. The browser can only call one function, `public.salary_api`, and it checks the sign-in every time. The script is `supabase/001_salary.sql`.
+- The data: the private `salary` schema in the homework-tracker Supabase project. The browser can only call one function, `public.salary_api`, and it checks the sign-in every time. The scripts are in `supabase/`, run in order.
 - `.env` holds the project address and its publishable key. Both are public by design.
 
 ## Work on it
@@ -19,9 +19,13 @@ npm run build
 
 ## Monthly salaries
 
-1. Settings: set the new period as current and leave it hidden. Write the year on both sides when it crosses a year, such as `DEC 2026-JAN 2027`.
-2. Salaries: "Add a whole period" and paste the approved rows. Columns: ID (or leave it blank and write the exact name), Name, Period, Department / Task, Amount, Note, Chats, Chat Rate. Deductions are negative. A period that already has lines is refused.
-3. Overview: compare the total and read "Worth checking", then press "Show to assistants".
+Everything is in "New period". What you prepare there is saved as you type, and assistants cannot see it.
+
+1. Import the monthly sheet (.xlsx or .csv), or choose a department and write what each person gets. The app reads two layouts: a department title with names and amounts under it, or a table with the headings Name, Department and Amount (Period, Note, Chats and Chat Rate are optional). It asks about any name that could be more than one person, and it says when a total in the sheet does not match its rows.
+2. Read "Check and create", then create the period. It becomes the current period and stays hidden.
+3. Overview: compare the total and read "Worth checking", then press "Show it".
+
+A period that already has salaries is refused. The period after `NOV-DEC 2026` is written `DEC 2026-JAN 2027`, with both years.
 
 ## Manager login
 

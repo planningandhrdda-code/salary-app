@@ -17,6 +17,7 @@ export function useSection(list: Section[]) {
 
 export function Shell({ list, at, go, name, role, onAccount, signOut, children }: { list: Section[]; at: string; go: (id: string) => void; name: string; role: string; onAccount: () => void; signOut: () => void; children: ReactNode }) {
   const drawer = useRef<HTMLDialogElement>(null) // the same menu, slid in from the side on a phone
+  useEffect(() => { scrollTo(0, 0) }, []) // the sign-in page may have been scrolled down
   const shut = () => drawer.current?.close()
   const open = list.some((s) => s.badge)
   const menu = <>

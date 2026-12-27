@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { kindOf, money, net, pack, parsePaste, periodProblem, short, signed, sortPeriods } from '../src/logic.ts'
+import { amountOf, kindOf, money, net, nextPeriod, num, pack, periodIn, periodProblem, short, signed, sortPeriods } from '../src/logic.ts'
 
 const line = (dept: string, amount: number) => ({ dept, amount, period: 'P', note: '', chats: null, rate: null })
 
@@ -18,20 +18,6 @@ test('periods sort newest first, across the year end', () => {
   assert.equal(periodProblem('DEC 2026-JAN 2027'), '')
 })
 
-test('pasted rows are checked', () => {
-  const roster = [{ id: 'A01', name: 'One' }]
-  const ok = parsePaste('ID\tName\tPeriod\tDepartment / Task\tAmount\tNote\tChats\tChat Rate\nA01\tOne\tP 1\tSupport Chat Agent\t1,300\t\t100\t13\n', roster)
-  assert.deepEqual(ok.rows, [{ id: 'A01', dept: 'Support Chat Agent', amount: 1300, note: '', chats: '100', rate: '13' }])
-  assert.deepEqual([ok.errors, ok.warnings, ok.periods], [[], [], ['P 1']])
-  assert.match(parsePaste('A01\tOne\tP\tDeduction\t500', roster).errors[0], /negative/)
-  assert.match(parsePaste('A02\tTwo\tP\tHeads\t500', roster).errors[0], /Two is not in Logins/)
-  assert.equal(parsePaste('\tone\tP\tHeads\t500', roster).rows[0].id, 'A01')
-  assert.equal(parsePaste('\tOne\tP\tHeads\t500', [...roster, { id: 'A02', name: 'One' }]).errors.length, 1)
-  assert.match(parsePaste('A01\tOne\tP\tHeads\tx', roster).errors[0], /not a number/)
-  assert.match(parsePaste('A01\tOne\tP\tHeads\t5\nA01\tOne\tP\tHeads\t5', roster).warnings[0], /twice/)
-  assert.match(parsePaste('A01\tOne\tP\tHeads\t5\nA01\tOne\tQ\tHeads\t5', roster).errors[0], /one period/)
-})
-
 test('numbers are written the same way everywhere', () => {
   assert.deepEqual([money(-500), signed(-500), signed(20), signed(0), short(18450), short(700)], ['−500', '−500', '+20', '0', '18.5k', '700'])
 })
@@ -44,4 +30,15 @@ test('packed cells never overlap and stay inside the lens', () => {
       c.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r))
     })
   }
+})
+
+test('the next period, also across the year end', () => {
+  assert.deepEqual(['OCT-NOV 2026', 'NOV-DEC 2026', 'DEC 2026-JAN 2027', ''].map(nextPeriod), ['NOV-DEC 2026', 'DEC 2026-JAN 2027', 'JAN-FEB 2027', ''])
+  assert.deepEqual(['Salaries NOV-DEC 2026', 'Dec-Jan 2027.xlsx', 'DEC 2026-JAN 2027', 'My sheet'].map(periodIn), ['NOV-DEC 2026', 'DEC 2026-JAN 2027', 'DEC 2026-JAN 2027', ''])
+})
+
+test('amounts as they are typed', () => {
+  assert.deepEqual(['1,500', '1,500.00 EGP', '−20', 12.345, 'x', '', null].map(num), [1500, 1500, -20, 12.35, null, null, null])
+  const row = { id: 'A01', dept: 'Deduction', note: '', chats: '', rate: '' }
+  assert.deepEqual([amountOf({ ...row, amount: '500' }), amountOf({ ...row, amount: '-500' }), amountOf({ ...row, dept: 'Heads', amount: '0' })], [-500, -500, null])
 })
