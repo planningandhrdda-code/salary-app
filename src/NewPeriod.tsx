@@ -41,7 +41,7 @@ export function useDraft(data: Admin, act: Act) {
 type Prep = ReturnType<typeof useDraft>
 
 /** The people listed as paid by HR on the Payroll page. */
-const groundIds = (data: Admin) => { const names = data.rules.filter((r) => r.grp === 'hr').flatMap((r) => r.items.map((i) => i.name.trim().toLowerCase())); return data.roster.filter((r) => r.active && names.includes(r.name.trim().toLowerCase())).map((r) => r.id) }
+export const groundIds = (data: Admin) => { const names = data.rules.filter((r) => r.grp === 'hr').flatMap((r) => r.items.map((i) => i.name.trim().toLowerCase())); return data.roster.filter((r) => r.active && names.includes(r.name.trim().toLowerCase())).map((r) => r.id) }
 const usesChats = (dept: string) => /chat agent/i.test(dept)
 const waits = (dept: string) => /to be added|carry/i.test(dept)
 const lineOf = (r: DraftRow): Line => ({ id: r.id, period: '', dept: r.dept, amount: amountOf(r) ?? 0, note: r.note, chats: num(r.chats), rate: num(r.rate) })

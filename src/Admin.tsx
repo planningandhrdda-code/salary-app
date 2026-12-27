@@ -7,9 +7,9 @@ import { Exports } from './export.tsx'
 import { MyAccount } from './Account.tsx'
 import { Tell } from './Notify.tsx'
 import { usePush } from './push.ts'
-import { byDept, chatText, day, groundNet, isGround, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum, teamNet } from './logic.ts'
+import { byDept, chatText, day, GROUND, groundNet, isGround, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum, teamNet } from './logic.ts'
 import { Payroll } from './Payroll.tsx'
-import { NewPeriod, useDraft } from './NewPeriod.tsx'
+import { groundIds, NewPeriod, useDraft } from './NewPeriod.tsx'
 import { Shell, useSection, type Section } from './Shell.tsx'
 import { CopyButton, Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
 
@@ -208,6 +208,8 @@ function Salaries({ data, period, act, go, prev }: P & { go: (id: string) => voi
   const { busy, error, run } = useBusy()
   const cur = data.lines.filter((l) => l.period === period), rows = cur.filter((l) => `${l.name} ${l.dept}`.toLowerCase().includes(q.trim().toLowerCase()))
   const people = [...new Set(rows.map((l) => l.id))].map((id) => ({ id, name: rows.find((l) => l.id === id)!.name, lines: rows.filter((l) => l.id === id) })).sort((a, b) => a.name.localeCompare(b.name))
+  const hr = groundIds(data), none = data.roster.filter((r) => r.active && !cur.some((l) => l.id === r.id) && r.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => Number(hr.includes(b.id)) - Number(hr.includes(a.id)) || a.name.localeCompare(b.name))
   const blank: Edit = { id: '', dept: '', amount: '', note: '', chats: '', rate: '' }
   return <section className="full">
     <div className="tile ice meter"><p className="count">{money(teamNet(cur))}<small>EGP{groundNet(cur) !== 0 && `, and ${money(groundNet(cur))} for the on-ground team by HR`}, in {cur.length} lines</small></p>
@@ -218,7 +220,9 @@ function Salaries({ data, period, act, go, prev }: P & { go: (id: string) => voi
     <ul className="slips">{people.map((x) => <li key={x.id}><header><Face name={x.name} /><h3>{x.name}</h3><b>{money(net(x.lines))}</b></header>
       <ul>{x.lines.map((l) => <li key={l.no}><span>{l.dept || 'No department'}{chatText(l) && <small>{chatText(l)}</small>}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b>
         <span className="acts"><button className="icon" aria-label={`Edit ${l.name}, ${l.dept}`} title="Edit" onClick={() => setEdit({ no: l.no, id: l.id, dept: l.dept, amount: String(l.amount), note: l.note, chats: String(l.chats ?? ''), rate: String(l.rate ?? '') })}><Pencil /></button><Sure busy={busy} label="Delete" ask="Delete this line?" onYes={() => run(() => act('line_delete', { no: l.no }))} /></span></li>)}</ul></li>)}</ul>
-    {!rows.length && <p>{cur.length ? `Nothing matches "${q}".` : 'No lines yet. Start a new period, or add one line at a time.'}</p>}
+    {none.length > 0 && cur.length > 0 && (q.trim() !== '' || period === data.current) && <section className="full"><h2>No salary in {period}</h2>
+      <div className="picks">{none.map((r) => <button key={r.id} aria-label={`Add a salary for ${r.name}`} onClick={() => setEdit({ ...blank, id: r.id, dept: hr.includes(r.id) ? GROUND : '' })}><Face name={r.name} /><span>{r.name}{hr.includes(r.id) && <small>Paid by HR</small>}</span><Plus /></button>)}</div></section>}
+    {!rows.length && (!none.length || !cur.length) && <p>{cur.length ? `Nothing matches "${q}".` : 'No lines yet. Start a new period, or add one line at a time.'}</p>}
     {edit && <LineDialog start={edit} {...{ data, period, act }} onClose={() => setEdit(null)} />}
   </section>
 }
