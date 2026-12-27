@@ -68,7 +68,7 @@ export function NewPeriod({ data, act, prep, onDone }: { data: Admin; act: Act; 
   ]
   const pick = (d: string) => { setDept(d); setOther('') }
   return <div className="full">
-    <section className="tile blue plan">
+    <section className="tile sky plan">
       <div><Field label="Period">{(id) => <input id={id} value={draft.period} placeholder="DEC 2026-JAN 2027" onChange={(e) => setDraft({ ...draft, period: e.target.value })} />}</Field><Err text={draft.period || draft.rows.length ? problem : ''} />
         <p className="quiet" role="status">{!draft.rows.length ? 'Assistants cannot see it while you prepare it.' : state === 'saved' ? 'Saved. Only you can see it.' : state === 'saving' ? 'Saving' : 'Not saved. Check your internet, then change anything to try again.'}</p></div>
       <div><p className="count">{money(total)}<small>EGP for {people(who.length)}</small></p>{last && total !== 0 && <p className="chip">{signed(total - net(before))} from {last}</p>}</div>

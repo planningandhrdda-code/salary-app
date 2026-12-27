@@ -9,8 +9,8 @@ import { Shell, useSection, type Section } from './Shell.tsx'
 import { Dialog, Err, Face, Field, Periods, Stars, Sure, useBusy } from './ui.tsx'
 
 const SECTIONS: Section[] = [
-  { id: 'salary', label: 'My salary', icon: Microscope, hue: 'orange' }, { id: 'months', label: 'Months', icon: ChartNoAxesColumn, hue: 'violet' },
-  { id: 'rate', label: 'Rate us', icon: Star, hue: 'yellow' }, { id: 'report', label: 'Report', icon: MessageCircleWarning, hue: 'pink' }]
+  { id: 'salary', label: 'My salary', icon: Microscope, hue: 'peri' }, { id: 'months', label: 'Months', icon: ChartNoAxesColumn, hue: 'lilac' },
+  { id: 'rate', label: 'Rate us', icon: Star, hue: 'mist' }, { id: 'report', label: 'Report', icon: MessageCircleWarning, hue: 'blush' }]
 
 export function AssistantPage({ data, act, setView, signOut }: { data: Mine; act: Act; setView: (v: View) => void; signOut: () => void }) {
   const periods = useMemo(() => sortPeriods([...data.lines.map((l) => l.period), data.current]), [data])
@@ -43,7 +43,7 @@ function Salary({ data, period, periods, act }: { data: Mine; period: string; pe
   const show = picked === null ? null : main[cells.findIndex((c) => c.key === picked)]
   return (
     <div className="bento">
-      <section className="tile orange hero mine">
+      <section className="tile peri hero mine">
         <div>
           <p className="print-only"><b>{data.name}</b>, {period}</p>
           {waiting ? <><h2 className="mid">Not in focus yet</h2><p>Your salary is still being prepared. It appears here as soon as it is ready.</p></>
@@ -62,8 +62,8 @@ function Salary({ data, period, periods, act }: { data: Mine; period: string; pe
         <p className="total"><span>Net salary</span><b>{money(total)} EGP</b></p></section>}
       {(carry.length > 0 || message || data.top.length > 0) && <div className="aside">
         {message && <section className="tile ink"><h2>Message for you</h2><p className="body" dir="auto">{message.text}</p></section>}
-        {carry.length > 0 && <section className="tile blue"><h2>Coming in your next salary</h2><ul className="plain">{carry.map((l, i) => <li key={i}><span>{l.dept}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b></li>)}</ul>{carry.length > 1 && <p className="total"><span>Total</span><b>{money(sum(carry))} EGP</b></p>}</section>}
-        {data.top.length > 0 && <section className="tile violet no-print"><h2>Top achievers</h2><ol className="tops">{data.top.map((t) => <li key={t}><Face name={t} />{t}</li>)}</ol></section>}
+        {carry.length > 0 && <section className="tile sky"><h2>Coming in your next salary</h2><ul className="plain">{carry.map((l, i) => <li key={i}><span>{l.dept}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b></li>)}</ul>{carry.length > 1 && <p className="total"><span>Total</span><b>{money(sum(carry))} EGP</b></p>}</section>}
+        {data.top.length > 0 && <section className="tile lilac no-print"><h2>Top achievers</h2><ol className="tops">{data.top.map((t) => <li key={t}><Face name={t} />{t}</li>)}</ol></section>}
       </div>}
       <p className="print-only quiet">Daif Academy salary statement, printed {day(today())}</p>
     </div>
@@ -87,7 +87,7 @@ function Received({ data, period, act }: { data: Mine; period: string; act: Act 
   const [comment, setComment] = useState('')
   const { busy, error, run } = useBusy()
   if (r) return (
-    <section className="tile teal side-tile no-print"><CircleCheckBig className="huge" /><h2>Money received</h2>
+    <section className="tile aqua side-tile no-print"><CircleCheckBig className="huge" /><h2>Money received</h2>
       <p>You confirmed it on {day(r.date)}.</p>
       {r.comment && <p className="said" dir="auto">{r.comment}</p>}
       <p className="acts">{r.comment && <Sure busy={busy} label="Delete my comment" ask="Delete it?" onYes={() => run(() => act('receipt_comment_delete', { period }))} />}
@@ -95,7 +95,7 @@ function Received({ data, period, act }: { data: Mine; period: string; act: Act 
     </section>
   )
   return (
-    <section className="tile teal side-tile no-print"><h2>Did the money reach you?</h2>
+    <section className="tile aqua side-tile no-print"><h2>Did the money reach you?</h2>
       <form onSubmit={(e) => { e.preventDefault(); run(() => act('receipt_save', { period, date, comment })) }}>
         <Field label="Date you received it">{(id) => <input id={id} type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />}</Field>
         <Field label="Comment (optional)">{(id) => <textarea id={id} dir="auto" rows={1} maxLength={1500} value={comment} onChange={(e) => setComment(e.target.value)} />}</Field>
@@ -108,7 +108,7 @@ function Received({ data, period, act }: { data: Mine; period: string; act: Act 
 function Months({ data, periods, period, onPick }: { data: Mine; periods: string[]; period: string; onPick: (p: string) => void }) {
   const rows = periods.filter((p) => data.lines.some((l) => l.period === p)).map((p) => ({ p, n: net(data.lines.filter((l) => l.period === p)), got: data.receipts.some((r) => r.period === p) }))
   if (!rows.length) return <p>Your salaries will show here, month by month.</p>
-  return <section className="tile violet full"><Columns rows={rows.slice(0, 8).reverse().map((r, i, a) => ({ key: r.p, n: r.n, sub: r.got ? 'Received' : i && a[i - 1] ? signed(r.n - a[i - 1].n) : '', on: r.p === period }))} onPick={onPick} /><p>Tap a month to open it.</p></section>
+  return <section className="tile lilac full"><Columns rows={rows.slice(0, 8).reverse().map((r, i, a) => ({ key: r.p, n: r.n, sub: r.got ? 'Received' : i && a[i - 1] ? signed(r.n - a[i - 1].n) : '', on: r.p === period }))} onPick={onPick} /><p>Tap a month to open it.</p></section>
 }
 
 function Rate({ data, period, act }: { data: Mine; period: string; act: Act }) {
@@ -119,13 +119,13 @@ function Rate({ data, period, act }: { data: Mine; period: string; act: Act }) {
   const [feedback, setFeedback] = useState(old?.feedback ?? '')
   const { busy, error, run } = useBusy()
   if (old && !edit) return (
-    <section className="tile yellow full"><h2>Your rating for {period}</h2><Stars value={old.stars} />
+    <section className="tile mist full"><h2>Your rating for {period}</h2><Stars value={old.stars} />
       {old.recs && <p className="said" dir="auto">{old.recs}</p>}{old.feedback && <p className="said" dir="auto">{old.feedback}</p>}
       <p className="acts"><button className="link" onClick={() => setEdit(true)}>Change it</button><Sure busy={busy} label="Remove it" ask="Remove your rating?" onYes={() => run(async () => { await act('rating_undo', { period }); setStars(0); setRecs(''); setFeedback(''); setEdit(true) })} /></p><Err text={error} />
     </section>
   )
   return (
-    <section className="tile yellow full"><h2>{period}</h2>
+    <section className="tile mist full"><h2>{period}</h2>
       <form className="narrow" onSubmit={(e) => { e.preventDefault(); run(async () => { await act('rating_save', { period, stars, recs, feedback }); setEdit(false) }) }}>
         <Stars value={stars} onChange={setStars} />
         <Field label="What should we improve?">{(id) => <textarea id={id} dir="auto" rows={2} maxLength={1500} value={recs} onChange={(e) => setRecs(e.target.value)} />}</Field>
@@ -141,7 +141,7 @@ function Problems({ data, period, act }: { data: Mine; period: string; act: Act 
   const [kind, setKind] = useState('')
   const { busy, error, run } = useBusy()
   return (
-    <><section className="tile pink full">
+    <><section className="tile blush full">
       <form className="narrow" onSubmit={(e) => { e.preventDefault(); run(async () => { await act('complaint_add', { period, kind, text }); setText(''); setKind('') }) }}>
         <fieldset><legend>What is wrong with your {period} salary?</legend><div className="kinds">{Object.entries(PROBLEMS).map(([k, label]) => <label key={k}><input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />{label}</label>)}</div></fieldset>
         <Field label={kind === 'other' ? 'Tell us about it' : 'Details (optional)'}>{(id) => <textarea id={id} dir="auto" rows={3} maxLength={1500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Say which task or amount is wrong, and what you expected." />}</Field>

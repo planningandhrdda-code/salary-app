@@ -55,7 +55,7 @@ export function Stars({ value, onChange }: { value: number; onChange?: (n: numbe
   )
 }
 
-const HUES = ['orange', 'pink', 'teal', 'violet', 'yellow', 'blue', 'coral', 'green']
+const HUES = ['peri', 'blush', 'aqua', 'lilac', 'mist', 'sky', 'mauve', 'mint']
 /** The same name always gets the same colour. */
 export function Face({ name, off }: { name: string; off?: boolean }) {
   const w = name.trim().split(/\s+/), hue = HUES[[...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % HUES.length]
