@@ -25,6 +25,8 @@ Everything is in "New period". What you prepare there is saved as you type, and 
 2. Read "Check and create", then create the period. It becomes the current period and stays hidden.
 3. Overview: compare the total and read "Worth checking", then press "Show it".
 
+"Salaries" exports a period: Excel holds each name and final salary, and the PDF holds every line behind them.
+
 A period that already has salaries is refused. The period after `NOV-DEC 2026` is written `DEC 2026-JAN 2027`, with both years.
 
 ## People

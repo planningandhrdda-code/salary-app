@@ -3,6 +3,7 @@ import { CalendarPlus, ChartPie, Check, HandCoins, KeyRound, MessageCircleWarnin
 import { personalLink, type Act, type Admin, type NewAccount, type Person, type View } from './api.ts'
 import { Columns } from './Columns.tsx'
 import { Lens, STAINS } from './Lens.tsx'
+import { Exports } from './export.tsx'
 import { AccountForm } from './Login.tsx'
 import { byDept, chatText, day, kindOf, money, net, periodProblem, PROBLEMS, signed, sortPeriods, sum } from './logic.ts'
 import { NewPeriod, useDraft } from './NewPeriod.tsx'
@@ -205,7 +206,7 @@ function Salaries({ data, period, act, go }: P & { go: (id: string) => void }) {
     <div className="tile ice meter"><p className="count">{money(net(cur))}<small>EGP in {cur.length} lines</small></p>
       <div className="acts"><button className="btn dark" onClick={() => go('new-period')}><Plus /> New period</button><button className="btn" onClick={() => setEdit(blank)}><Plus /> Add one line</button></div></div>
     {period === data.current && data.ready && <p className="info">Assistants can see this period now, so every change here shows to them at once.</p>}
-    <input className="search" type="search" aria-label="Search lines" placeholder="Search a name or department" value={q} onChange={(e) => setQ(e.target.value)} />
+    <div className="tools-row"><input className="search" type="search" aria-label="Search lines" placeholder="Search a name or department" value={q} onChange={(e) => setQ(e.target.value)} /><Exports data={data} period={period} /></div>
     <Err text={error} />
     <ul className="slips">{people.map((x) => <li key={x.id}><header><Face name={x.name} /><h3>{x.name}</h3><b>{money(net(x.lines))}</b></header>
       <ul>{x.lines.map((l) => <li key={l.no}><span>{l.dept || 'No department'}{chatText(l) && <small>{chatText(l)}</small>}{l.note && <small dir="auto">{l.note}</small>}</span><b>{money(l.amount)}</b>
