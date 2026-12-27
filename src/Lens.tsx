@@ -12,7 +12,7 @@ export function Lens({ cells, picked, onPick, label }: { cells: Cell[]; picked?:
   return (
     <svg className="lens" viewBox="0 0 440 440" role="group" aria-label={label}>
       <defs>{STAINS.map(([fill, light], i) => <radialGradient key={i} id={`${id}${i}`} cx=".32" cy=".26" r=".85"><stop offset="0" stopColor={light} /><stop offset=".6" stopColor={fill} /></radialGradient>)}</defs>
-      <circle cx="220" cy="220" r="220" fill="#101114" /><circle cx="220" cy="220" r="205" fill="#fff" />
+      <circle cx="220" cy="220" r="220" fill="#7b8edb" /><circle cx="220" cy="220" r="205" fill="#fff" />
       {cells.map((c, i) => {
         const s = spots[i], x = 220 + s.x * 192, y = 220 + s.y * 192, r = s.r * 192, minus = c.value < 0
         const dark = STAINS[i % STAINS.length][2], on = picked === c.key
@@ -28,7 +28,7 @@ export function Lens({ cells, picked, onPick, label }: { cells: Cell[]; picked?:
             <title>{c.label}</title>
             <circle cx={x} cy={y} r={minus ? r - 2 : r} fill={minus ? '#fff' : `url(#${id}${i % STAINS.length})`} stroke={minus || on ? dark : 'none'} strokeWidth={on ? 6 : 3} strokeDasharray={minus && !on ? '7 6' : undefined} />
             {!minus && r > 14 && <path d={`M${x - r * 0.74} ${y - r * 0.2}A${r * 0.77} ${r * 0.77} 0 0 1 ${x - r * 0.2} ${y - r * 0.74}`} fill="none" stroke="#fff" strokeOpacity=".75" strokeLinecap="round" strokeWidth={r * 0.07} />}
-            <text textAnchor="middle" fill="#101114" fontWeight="600" fontSize={size}>
+            <text textAnchor="middle" fill="#262d47" fontWeight="600" fontSize={size}>
               {text.map((t, k) => <tspan key={k} x={x} y={top + k * h}>{t}</tspan>)}
               {onPick && r > 20 && <tspan x={x} y={full ? top + text.length * h : y + r * 0.17} fontWeight="800" fontSize={full ? size : Math.max(12, Math.min(22, r * 0.52))}>{short(c.value)}</tspan>}
             </text>
@@ -44,7 +44,7 @@ export function BlurredLens() {
   const c = [[165, 180, 92, 0], [295, 236, 72, 1], [190, 318, 58, 2], [284, 126, 44, 3]]
   return (
     <svg className="lens" viewBox="0 0 440 440" aria-hidden="true">
-      <circle cx="220" cy="220" r="220" fill="#101114" /><circle cx="220" cy="220" r="205" fill="#fff" />
+      <circle cx="220" cy="220" r="220" fill="#7b8edb" /><circle cx="220" cy="220" r="205" fill="#fff" />
       {c.map(([x, y, r, k]) => <g key={k} fill={STAINS[k][1]}><circle cx={x} cy={y} r={r + 16} opacity=".25" /><circle cx={x} cy={y} r={r + 8} opacity=".35" /><circle cx={x} cy={y} r={r} opacity=".5" /></g>)}
     </svg>
   )
